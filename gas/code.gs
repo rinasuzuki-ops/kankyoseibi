@@ -86,6 +86,26 @@ function readOV_() {
   return { OV: emptyOV_(), updated: '', row: 0 };
 }
 
+/** 表をまるごと書き出す（stores / segs シート） */
+function writeGrid_(name, rows) {
+  if (!rows || !rows.length) return;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var s = ss.getSheetByName(name);
+  if (!s) s = ss.insertSheet(name);
+  s.clear();
+  var w = 0;
+  rows.forEach(function (r) { if (r.length > w) w = r.length; });
+  var g = rows.map(function (r) {
+    var a = r.slice();
+    while (a.length < w) a.push('');
+    return a.map(function (x) { return (x === null || x === undefined) ? '' : x; });
+  });
+  s.getRange(1, 1, g.length, w).setValues(g);
+  s.getRange(1, 1, 1, w).setFontWeight('bold').setBackground('#1B3A5C').setFontColor('#FFFFFF');
+  s.setFrozenRows(1);
+  s.autoResizeColumns(1, Math.min(w, 9));
+}
+
 function doGet(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -171,6 +191,12 @@ function doPost(e) {
         if (cur2.row > 0) so2.getRange(cur2.row, 1, 1, 4).setValues([rec3]);
         else so2.appendRow(rec3);
       }
+      return out_({ ok: true, updated: t });
+    }
+
+    if (b.action === 'saveMaster') {       // 店舗・区間の一覧（見るだけ用）
+      writeGrid_('stores', b.stores);
+      writeGrid_('segs', b.segs);
       return out_({ ok: true, updated: t });
     }
 

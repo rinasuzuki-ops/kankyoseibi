@@ -386,6 +386,7 @@ body.site .wrap{display:none}
 <button class="btn sm" onclick="pubSave()">このコースを全員に保存</button>
 <button class="btn ghost sm" onclick="pubSaveAll()">全コースをまとめて保存</button>
 <button class="btn ghost sm" onclick="pubDel()">このコースを保存先から消す</button>
+<button class="btn ghost sm" onclick="pubMaster()">店舗・区間の一覧を書き出す</button>
 <p class="hint" style="margin:6px 0 0">保存先がまだ無いときは「バックアップを書き出す」で手元に残せます。</p>
 </div>
 </div>
@@ -1721,7 +1722,7 @@ function renderSite(){
 }
 
 /* ===== 全員で共有する保存先（Googleスプレッドシート＋GAS） ===== */
-const GAS_DEFAULT="";                       /* 決まったらここに焼き込む */
+const GAS_DEFAULT="https://script.google.com/macros/s/AKfycbwX4M4l1LbzC_rHhV-qFNfZXfniW61s5fKRL1sWLRVZwoW_KwKA-zUgY4_eQRAiXUAW/exec";
 var HADLOCAL=false;try{HADLOCAL=!!localStorage.getItem("nagi-route-builder-v1")}catch(e){}
 const GASKEY="nagi-rb-gas",WHOKEY="nagi-rb-who",APKEY="nagi-rb-applied";
 let REMOTE=null;
@@ -1834,6 +1835,35 @@ function pubDel(){
   delArm2=false;
   post_({action:"deleteCourse",id:id,by:who()}).then(o=>{
     pubMsg((o&&o.ok)?("「"+c.name+"」を保存先から消しました"):"消せませんでした");return pubLoad(true)});
+}
+function statusOf(g){
+  return g.fixed?"現地で確定":(g.src==="ops"?"運行表で確定":(g.src==="web"?"ウェブ調べ":
+    (g.none?"データなし":(g.rev?"逆方向流用・要確認":(g.fresh?"前回使用値（未検証）":"しばらく未使用")))));
+}
+/* 店舗マスタと区間マスタを、今の修正を反映した状態でスプレッドシートに書き出す */
+function pubMaster(){
+  if(!needGas())return;
+  pubMsg("店舗・区間の一覧を書き出しています…");
+  const stores=[["ID","店名","ブロック","住所","主要駅","出口","徒歩分","他の候補駅","未入力"]];
+  S.forEach(s=>{
+    const L=opts(s),p=L[0]||{};
+    stores.push([s.id,s.name,s.blk||"",s.addr||"",p.s||"",p.ex||"",p.w==null?"":p.w,
+      L.slice(1).map(o=>o.s+(o.ex?"／"+o.ex:"")+"（"+o.w+"分）").join(" , "),
+      L.filter(o=>!o.ex).map(o=>o.s+"の出口").join(" , ")]);
+  });
+  const ks={};Object.keys(SEG).forEach(k=>{ks[k]=1});Object.keys(OV.seg||{}).forEach(k=>{ks[k]=1});
+  const segs=[["区間","路線","番線・行先","乗車位置","所要(分)","確認状況","メモ"]];
+  Object.keys(ks).sort().forEach(k=>{
+    const p=k.split(">");if(p.length!==2)return;
+    const g=rawLeg(p[0],p[1]);
+    segs.push([p[0]+" → "+p[1],g.line||"",g.track||"",posText(g)||"",g.d==null?"":g.d,
+      statusOf(g),g.srcnote||""]);
+  });
+  post_({action:"saveMaster",stores:stores,segs:segs,by:who()}).then(o=>{
+    if(!o||!o.ok){pubMsg("書き出せませんでした。"+((o&&o.error)||""));return}
+    pubMsg("店舗"+(stores.length-1)+"件・区間"+(segs.length-1)+"件をスプレッドシートに書き出しました（"+hhmm(o.updated)+"）");
+    say("一覧を書き出しました");
+  }).catch(()=>pubMsg("書き出せませんでした。通信を確かめてください。"));
 }
 function expLatest(){
   const o={updated:stampNow(),courses:courses,OV:OV};
