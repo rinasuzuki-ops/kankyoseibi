@@ -223,6 +223,18 @@ body.site .wrap{display:none}
  #rich,#links{overflow-x:auto;-webkit-overflow-scrolling:touch}
  .warn{margin:0 10px 10px}
 }
+
+#newer{display:none;margin:10px 16px -4px;padding:10px 12px;background:#FFF3CD;
+ border:1px solid #E8D9A8;border-radius:4px;font-size:13px;color:#7A5A00;
+ display:none;align-items:center;gap:10px;flex-wrap:wrap}
+#newer.on{display:flex}
+#newer b{color:#7A5A00}
+#newer button{border:0;background:#8A6212;color:#fff;padding:7px 14px;border-radius:4px;
+ font-size:13px;font-family:inherit;cursor:pointer}
+#newer button.g{background:#fff;color:#7A5A00;border:1px solid #C9A227}
+.pubbox{background:#F2F6FA;border:1px solid #C5D6E6;border-radius:4px;padding:10px;margin-top:10px}
+.pubbox p{margin:0 0 8px;font-size:12px;color:var(--sub);line-height:1.6}
+@media(max-width:720px){#newer{margin:10px 10px -4px}}
 </style>
 </head>
 <body>
@@ -232,11 +244,12 @@ body.site .wrap{display:none}
 </header>
 <div class="tabs" id="tabs"></div>
 <div class="modebar">
-<button id="mb_site" onclick="setMode('site')">現場モード（見る）</button>
-<button id="mb_edit" onclick="setMode('edit')">編集モード（作る）</button>
+<button id="mb_site" onclick="setMode('site',true)">現場モード（見る）</button>
+<button id="mb_edit" onclick="setMode('edit',true)">編集モード（作る）</button>
 <span class="mhint">現場モードはスマホで見る用。編集モードで並べ替え・修正ができます</span>
 </div>
 <div id="msg"></div>
+<div id="newer"></div>
 <div id="siteview"></div>
 
 <div class="wrap">
@@ -358,6 +371,14 @@ body.site .wrap{display:none}
         <button class="btn ghost sm" onclick="document.getElementById('imp').click()">読み込む</button>
         <button class="btn ghost sm" onclick="resetAll()">最初からやり直す</button>
         <p class="hint" id="ovcount"></p>
+<div class="pubbox">
+<p><b>チーム全員に配る</b>（URLで見ている人の画面を最新にする）<br>
+① 下のボタンで <code>latest.json</code> を書き出す<br>
+② GitHubの <code>routes</code> フォルダを開いて、<code>latest.json</code> に上書きアップロード<br>
+③ 全員がURLを開き直すと最新になります</p>
+<button class="btn sm" onclick="expLatest()">latest.json を書き出す</button>
+<p class="hint" id="pubst" style="margin:8px 0 0"></p>
+</div>
       </div>
     </div>
   </div>
@@ -1640,8 +1661,9 @@ function impAll(e){const f=e.target.files[0];if(!f)return;const r=new FileReader
 function mvI(i,d){const L=C().items,j=i+d;if(j<0||j>=L.length)return;
   const x=L.splice(i,1)[0];L.splice(j,0,x);render()}
 let MODE="edit",_svScrolled=false;
-function setMode(m){
+function setMode(m,byUser){
   MODE=(m==="site")?"site":"edit";
+  if(byUser&&MODE==="edit"){try{localStorage.setItem("nagi-rb-editor","1")}catch(e){}}
   document.body.classList.toggle("site",MODE==="site");
   try{localStorage.setItem("nagi-rb-mode",MODE)}catch(e){}
   const a=document.getElementById("mb_site"),b=document.getElementById("mb_edit");
@@ -1687,14 +1709,60 @@ function renderSite(){
   if(!_svScrolled){const n=el.querySelector(".svrow.now");
     if(n){_svScrolled=true;setTimeout(()=>n.scrollIntoView({block:"center",behavior:"smooth"}),250)}}
 }
+
+/* ===== 全員への配信（routes/latest.json） ===== */
+const PUBURL="routes/latest.json";
+function stamp(){const d=new Date(),z=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())}
+function expLatest(){
+  const o={updated:stamp(),courses:courses,OV:OV};
+  const b=new Blob([JSON.stringify(o,null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="latest.json";a.click();
+  try{localStorage.setItem("nagi-rb-applied",o.updated)}catch(e){}
+  const p=document.getElementById("pubst");
+  if(p)p.textContent="書き出しました（"+o.updated+"）。GitHubの routes/latest.json に上書きしてください。";
+}
+let _pub=null;
+function applyPub(o,quiet){
+  if(!o||!o.courses||!o.courses.length)return;
+  courses=o.courses;ci=0;
+  if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},
+    news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{}};
+  try{localStorage.setItem("nagi-rb-applied",o.updated||"")}catch(e){}
+  _svScrolled=false;buildPicker();render();
+  const n=document.getElementById("newer");if(n)n.className="";
+  if(!quiet)say("最新のルートを取り込みました（"+(o.updated||"")+"）");
+}
+function showNewer(o){
+  const el=document.getElementById("newer");if(!el)return;
+  _pub=o;
+  el.innerHTML='<b>新しいルートがあります</b><span>更新 '+esc(o.updated||"")+'</span>'+
+    '<span style="flex:1"></span>'+
+    '<button onclick="applyPub(_pub)">取り込む</button>'+
+    '<button class="g" onclick="document.getElementById(\'newer\').className=\'\'">あとで</button>';
+  el.className="on";
+}
+function checkPub(){
+  if(!/^https?:/.test(location.protocol))return;
+  fetch(PUBURL+"?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(o=>{
+    if(!o||!o.courses||!o.courses.length)return;
+    let last=null;try{last=localStorage.getItem("nagi-rb-applied")}catch(e){}
+    if(last&&o.updated&&last===o.updated)return;
+    let had=false,ed=false;
+    try{had=!!localStorage.getItem("nagi-route-builder-v1");
+        ed=!!localStorage.getItem("nagi-rb-editor")}catch(e){}
+    if(!had||(!ed&&MODE==="site"))applyPub(o,true);else showNewer(o);
+  }).catch(()=>{});
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
-buildPicker();boot();
+buildPicker();const BOOTP=boot();
 (function(){
   const _r=render;
   render=function(){_r.apply(this,arguments);if(MODE==="site"){try{renderSite()}catch(e){}}};
   let m=null;try{m=localStorage.getItem("nagi-rb-mode")}catch(e){}
   if(!m)m=(window.innerWidth<=720)?"site":"edit";
   setMode(m);
+  Promise.resolve(BOOTP).then(()=>{try{checkPub()}catch(e){}});
 })();
 </script>
 </body>
