@@ -235,6 +235,28 @@ body.site .wrap{display:none}
 .pubbox{background:#F2F6FA;border:1px solid #C5D6E6;border-radius:4px;padding:10px;margin-top:10px}
 .pubbox p{margin:0 0 8px;font-size:12px;color:var(--sub);line-height:1.6}
 @media(max-width:720px){#newer{margin:10px 10px -4px}}
+
+.pst{margin-top:4px}
+.pst textarea{width:100%;min-height:84px;font-family:inherit;font-size:13px;padding:7px;
+ border:1px solid var(--line);border-radius:4px;resize:vertical;line-height:1.5}
+.pstv{margin-top:6px;font-size:12px}
+.pstv table{width:100%;border-collapse:collapse;margin:4px 0}
+.pstv td,.pstv th{border:1px solid #C9D6E2;padding:3px 6px;text-align:left;font-size:12px}
+.pstv th{background:#E8F0F7;font-weight:700}
+.pstv .ok{color:var(--green);font-weight:700}
+.pstv td[data-l=""]{display:none}
+@media(max-width:720px){.pstv td[data-l=""]{display:block;font-weight:700}
+ .pstv td.onlypc{display:none}}
+.pstv .ng{color:var(--stop);font-weight:700}
+@media(max-width:720px){
+ .pst textarea{font-size:16px;min-height:120px}
+ .pstv table,.pstv tbody,.pstv tr,.pstv td{display:block;width:100%}
+ .pstv tr.hd{display:none}
+ .pstv tr{border:1px solid #C9D6E2;border-radius:4px;margin:0 0 6px;padding:5px 7px;background:#fff}
+ .pstv td{border:0;padding:2px 0;font-size:13px}
+ .pstv td:before{content:attr(data-l) "：";color:var(--sub)}
+ .pstv td[data-l=""]:before{content:""}
+}
 </style>
 </head>
 <body>
@@ -962,7 +984,8 @@ function render(){
         (nhops>1?'<span class="hopn">'+nhops+'区間・乗換'+(nhops-1)+'回</span>':'')+
         '<span class="sp"></span>'+
         '<input class="ed viaadd" placeholder="＋乗換駅" value="" onchange="addVia('+r.idx+',this.value)">'+
-        '<button class="mini" onclick="clearHop('+r.idx+')">時刻を自動に</button></div>'+
+        '<button class="mini" onclick="clearHop('+r.idx+')">時刻を自動に</button>'+
+        '<button class="mini'+(PASTE.has(r.idx)?' onmode':'')+'" onclick="tgPaste('+r.idx+')">乗換結果を貼り付け</button></div>'+
         '<table class="lgt">'+
         '<tr><td class="k">店 → 駅</td><td>'+selHTML(r.a,r.sa.s,r.ai,"dep")+
           '　徒歩 <input class="ed" value="'+r.sa.w+'" onchange="setStn(\''+r.a.id+'\',\''+esc(r.sa.s)+
@@ -1007,6 +1030,15 @@ function render(){
           chk(yahoo(C(),x.from,x.to,x.at),'乗換を調べる')+
           '<div class="meta" style="margin-top:3px">わだっつログ（'+x.to+'駅）：'+wadaList(x.to)+'</div></td></tr>';
       });
+      if(PASTE.has(r.idx)){
+        html+='<tr><td class="k">貼り付け</td><td><div class="pst">'+
+          '<textarea id="pst'+r.idx+'" placeholder="Yahoo!乗換案内などの検索結果をコピーして、ここに貼り付けてください" '+
+          'oninput="PTXT['+r.idx+']=this.value;prevPaste('+r.idx+')">'+esc(PTXT[r.idx]||"")+'</textarea>'+
+          '<div class="pstv" id="pstv'+r.idx+'"></div>'+
+          '<button class="mini" onclick="applyPaste('+r.idx+')">この内容で入れる</button> '+
+          '<button class="mini" onclick="tgPaste('+r.idx+')">閉じる</button>'+
+          '</div></td></tr>';
+      }
       html+='<tr><td class="k">駅 → 店</td><td>'+selHTML(r.b,r.sb.s,r.bi,"arr")+
         '　出口 <input class="ed wide" value="'+esc(r.sb.ex)+'" placeholder="出口" onchange="setStn(\''+
         r.b.id+'\',\''+esc(r.sb.s)+'\',\'ex\',this.value)">'+
@@ -1906,6 +1938,125 @@ function checkPub(){
   if(w)w.value=who();
   if(u)u.value=lsGet(GASKEY);
   try{pubLoad(true)}catch(e){}
+}
+
+/* ===== 乗換検索の結果を貼り付けて時刻を取り込む ===== */
+const PASTE=new Set(),PTXT={};
+function tgPaste(i){PASTE.has(i)?PASTE.delete(i):PASTE.add(i);render()}
+function p2(x){return String(x).padStart(2,"0")}
+function pclean(s){
+  return String(s||"").replace(/[〔［\[(（].*?[〕］\])）]/g,"")
+    .replace(/^[｜|│↓▼・\s]+/,"").replace(/駅$/,"").trim();
+}
+/* 貼り付けたテキストから 時刻 / 路線 / 番線 / 駅 を拾う */
+function parseRoute(txt){
+  let t=String(txt||"").replace(/　/g," ")
+    .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/[：]/g,":");
+  const o={times:[],rails:[],tracks:[],stns:[]};
+  const NG=/乗換\s*:|分\s*[（(]乗車|円|運賃|IC|定期|乗車券|料金|距離|検索|ルート|おすすめ|時刻表|ダイヤ|徒歩|^#/;
+  t.split(/\r?\n/).map(s=>s.trim()).filter(s=>s).forEach(s=>{
+    if(/→/.test(s)&&/発/.test(s)&&/着/.test(s))return;           /* 先頭のまとめ行 */
+    const bn=s.match(/(\d+)\s*番線/);
+    const body=s.replace(/\d+\s*番線/g,"");
+    const isRail=/線|ライナー|エクスプレス|新幹線|ライン/.test(body);
+    const tk=s.match(/(\d{1,2}):(\d{2})/);
+    if(tk&&!isRail){
+      o.times.push(p2(tk[1])+":"+tk[2]);
+      const rest=pclean(s.replace(/\d{1,2}:\d{2}/g,"").replace(/[発着]/g,""));
+      if(rest&&rest.length<=14&&!NG.test(rest)&&!/\d/.test(rest))o.stns.push(rest);
+      if(bn)o.tracks[Math.max(0,o.rails.length-1)]=bn[1]+"番線";
+      return;
+    }
+    if(isRail){
+      const nm=pclean(body);
+      if(nm)o.rails.push(nm);
+      if(bn)o.tracks[o.rails.length-1]=bn[1]+"番線";
+      return;
+    }
+    if(bn){o.tracks[Math.max(0,o.rails.length-1)]=bn[1]+"番線";return}
+    if(NG.test(s))return;
+    const nm=pclean(s);
+    if(nm&&nm.length<=14&&!/\d/.test(nm))o.stns.push(nm);
+  });
+  const sn=[];o.stns.forEach(x=>{if(sn[sn.length-1]!==x)sn.push(x)});
+  o.stns=sn;
+  return o;
+}
+/* 区間（r）に対して、貼り付け結果をどう当てはめるか決める */
+function planPaste(idx,txt){
+  const R=calc(C());
+  const r=R.rows.find(x=>x.k==="train"&&x.idx===idx);
+  if(!r)return {err:"この区間が見つかりません"};
+  const o=parseRoute(txt);
+  const n=o.rails.length||r.hops.length;
+  let T=o.times.slice();
+  if(T.length>2*n)T=T.slice(T.length-2*n);          /* まとめ行の余分な時刻を落とす */
+  /* 発着が並ぶ形（2n個）と、駅ごとに1つ並ぶ形（n+1個）の両方に対応する */
+  const pair=(T.length===n+1)?(k=>[T[k],T[k+1]]):(k=>[T[2*k],T[2*k+1]]);
+  const rows=[];
+  for(let k=0;k<n;k++){
+    const pr=pair(k);
+    /* 「JR京浜東北線・大宮行」のような表記を 路線 と 行先 に分ける */
+    let ln=o.rails[k]||"",dest="";
+    const md=ln.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
+    if(md){ln=md[1].trim();dest=md[2].trim()}
+    rows.push({no:k+1,
+      from:o.stns[k]||((k===0)?r.sa.s:""),
+      to:o.stns[k+1]||((k===n-1)?r.sb.s:""),
+      dep:pr[0]||"",arr:pr[1]||"",
+      line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" ")});
+  }
+  const via=rows.slice(0,-1).map(x=>x.to).filter(x=>x);
+  return {rows:rows,via:via,nowVia:(r.via||[]).slice(),hops:r.hops.length,
+    sa:r.sa.s,sb:r.sb.s,raw:o};
+}
+function prevPaste(idx){
+  const el=document.getElementById("pstv"+idx);if(!el)return;
+  const txt=PTXT[idx]||"";
+  if(!txt.trim()){el.innerHTML="";return}
+  const p=planPaste(idx,txt);
+  if(p.err){el.innerHTML='<b class="ng">'+esc(p.err)+'</b>';return}
+  const okN=(p.rows.length===p.hops);
+  let s='<table><tr class="hd"><th>#</th><th>区間</th><th>発</th><th>着</th><th>路線</th><th>番線</th></tr>';
+  p.rows.forEach(x=>{s+='<tr><td data-l="">'+x.no+'. <b>'+esc(x.from||"？")+' → '+esc(x.to||"？")+'</b></td>'+
+    '<td data-l="区間" class="onlypc">'+esc(x.from||"？")+' → '+esc(x.to||"？")+'</td>'+
+    '<td data-l="発">'+esc(x.dep||"—")+'</td><td data-l="着">'+esc(x.arr||"—")+'</td>'+
+    '<td data-l="路線">'+esc(x.line||"—")+'</td><td data-l="番線">'+esc(x.track||"—")+'</td></tr>'});
+  s+='</table>';
+  if(!okN)s+='<div class="ng">読み取った区間数 '+p.rows.length+' が、いまの設定 '+p.hops+
+    ' と違います。「入れる」を押すと乗換駅も '+(p.via.length?p.via.join("・"):"なし")+' に合わせます。</div>';
+  const miss=p.rows.filter(x=>!x.dep||!x.arr).length;
+  if(miss)s+='<div class="ng">時刻が読み取れていない区間が '+miss+' あります。貼り付け範囲を広げてみてください。</div>';
+  else s+='<div class="ok">読み取れました。「この内容で入れる」を押してください。</div>';
+  el.innerHTML=s;
+}
+function applyPaste(idx){
+  const txt=PTXT[idx]||"";
+  if(!txt.trim()){say("まだ何も貼り付けられていません");return}
+  const p=planPaste(idx,txt);
+  if(p.err){say(p.err);return}
+  const it=IT(idx);
+  if(p.rows.length!==p.hops){                       /* 乗換駅を合わせる */
+    it.via=p.via.slice();
+  }
+  it.hdep=[];it.harr=[];it.htw=it.htw||[];
+  p.rows.forEach((x,k)=>{it.hdep[k]=x.dep||null;it.harr[k]=x.arr||null});
+  it.mode="train";
+  /* 路線・番線は、読み取れたものだけ入れる */
+  let nl=0;
+  const stns=[p.sa].concat(it.via||[],[p.sb]);
+  p.rows.forEach((x,k)=>{
+    const a=(k===0?p.sa:(it.via||[])[k-1])||x.from, b=((it.via||[])[k]||p.sb)||x.to;
+    if(!a||!b)return;
+    const key=a+">"+b;
+    OV.seg[key]=OV.seg[key]||{};
+    if(x.line){OV.seg[key].line=x.line;nl++}
+    if(x.track)OV.seg[key].track=x.track;
+  });
+  PTXT[idx]="";PASTE.delete(idx);
+  save();render();
+  say("時刻を取り込みました（"+p.rows.length+"区間"+(nl?"・路線"+nl+"件":"")+"）");
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
