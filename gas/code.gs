@@ -27,12 +27,21 @@ var SH_C = 'courses';
 var SH_O = 'ov';
 var TZ   = 'Asia/Tokyo';
 
-function sheet_(name, headers) {
+function sheet_(name, headers, textCols) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var s = ss.getSheetByName(name);
   if (!s) s = ss.insertSheet(name);
   if (s.getLastRow() === 0) s.appendRow(headers);
+  // 日付や時刻の列をスプレッドシートが勝手に日付型に変換しないよう、書式を「書式なしテキスト」に固定する
+  (textCols || []).forEach(function (c) {
+    s.getRange(1, c, s.getMaxRows(), 1).setNumberFormat('@');
+  });
   return s;
+}
+/** セルが日付型になっていても文字列として読む */
+function tstr_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss');
+  return String(v == null ? '' : v);
 }
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o))
@@ -46,7 +55,7 @@ function emptyOV_() {
 }
 
 function readCourses_() {
-  var s = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json']);
+  var s = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json'], [3, 4]);
   var v = s.getDataRange().getValues();
   var out = [];
   for (var i = 1; i < v.length; i++) {
@@ -54,8 +63,8 @@ function readCourses_() {
     var d = null;
     try { d = JSON.parse(v[i][5]); } catch (e) { continue; }
     out.push({
-      id: String(v[i][0]), name: String(v[i][1]), date: String(v[i][2]),
-      updated: String(v[i][3]), by: String(v[i][4]), data: d
+      id: String(v[i][0]), name: String(v[i][1]), date: tstr_(v[i][2]),
+      updated: tstr_(v[i][3]), by: String(v[i][4]), data: d
     });
   }
   out.sort(function (a, b) { return (a.date + a.name < b.date + b.name) ? -1 : 1; });
@@ -63,7 +72,7 @@ function readCourses_() {
 }
 
 function readOV_() {
-  var s = sheet_(SH_O, ['key', 'json', 'updated', 'by']);
+  var s = sheet_(SH_O, ['key', 'json', 'updated', 'by'], [3]);
   var v = s.getDataRange().getValues();
   for (var i = 1; i < v.length; i++) {
     if (String(v[i][0]) !== 'OV') continue;
@@ -72,7 +81,7 @@ function readOV_() {
       var p = JSON.parse(v[i][1]);
       Object.keys(o).forEach(function (k) { if (p[k]) o[k] = p[k]; });
     } catch (e) {}
-    return { OV: o, updated: String(v[i][2]), row: i + 1 };
+    return { OV: o, updated: tstr_(v[i][2]), row: i + 1 };
   }
   return { OV: emptyOV_(), updated: '', row: 0 };
 }
@@ -100,15 +109,15 @@ function doPost(e) {
     var t = now_();
 
     if (b.action === 'saveCourse') {
-      var s = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json']);
+      var s = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json'], [3, 4]);
       var v = s.getDataRange().getValues(), row = -1;
       for (var i = 1; i < v.length; i++) {
         if (String(v[i][0]) === String(b.id)) { row = i + 1; break; }
       }
       // 後勝ち防止：読み込んだ時点より新しくなっていたら断る
-      if (row > 0 && b.base !== undefined && String(v[row - 1][3]) > String(b.base || '')) {
+      if (row > 0 && b.base !== undefined && tstr_(v[row - 1][3]) > String(b.base || '')) {
         return out_({ ok: false, conflict: true,
-                      updated: String(v[row - 1][3]), by: String(v[row - 1][4]) });
+                      updated: tstr_(v[row - 1][3]), by: String(v[row - 1][4]) });
       }
       var rec = [String(b.id), String((b.course && b.course.name) || ''),
                  String((b.course && b.course.date) || ''), t, by, JSON.stringify(b.course)];
@@ -118,7 +127,7 @@ function doPost(e) {
     }
 
     if (b.action === 'deleteCourse') {
-      var s2 = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json']);
+      var s2 = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json'], [3, 4]);
       var v2 = s2.getDataRange().getValues();
       for (var j = v2.length - 1; j >= 1; j--) {
         if (String(v2[j][0]) === String(b.id)) s2.deleteRow(j + 1);
@@ -141,7 +150,7 @@ function doPost(e) {
           if (seen[s3]) return false; seen[s3] = 1; return true;
         });
       }
-      var so = sheet_(SH_O, ['key', 'json', 'updated', 'by']);
+      var so = sheet_(SH_O, ['key', 'json', 'updated', 'by'], [3]);
       var rec2 = ['OV', JSON.stringify(m), t, by];
       if (cur.row > 0) so.getRange(cur.row, 1, 1, 4).setValues([rec2]);
       else so.appendRow(rec2);
@@ -149,7 +158,7 @@ function doPost(e) {
     }
 
     if (b.action === 'saveAll') {           // 最初の一括登録用
-      var sa = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json']);
+      var sa = sheet_(SH_C, ['id', 'name', 'date', 'updated', 'by', 'json'], [3, 4]);
       if (sa.getLastRow() > 1) sa.deleteRows(2, sa.getLastRow() - 1);
       (b.courses || []).forEach(function (c2) {
         sa.appendRow([String(c2.uid || (String(c2.date || '') + '|' + String(c2.name || ''))),
@@ -157,7 +166,7 @@ function doPost(e) {
       });
       if (b.OV) {
         var cur2 = readOV_();
-        var so2 = sheet_(SH_O, ['key', 'json', 'updated', 'by']);
+        var so2 = sheet_(SH_O, ['key', 'json', 'updated', 'by'], [3]);
         var rec3 = ['OV', JSON.stringify(b.OV), t, by];
         if (cur2.row > 0) so2.getRange(cur2.row, 1, 1, 4).setValues([rec3]);
         else so2.appendRow(rec3);
