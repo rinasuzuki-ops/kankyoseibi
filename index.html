@@ -161,6 +161,68 @@ th{background:#F2F5F8;font-size:11px;color:var(--band)}
 .hit .tag{font-size:10px;color:var(--sub);margin-left:auto}
 #links{display:none;padding:0 14px 12px}#links.on{display:block}
 #links a{display:block;padding:3px 0;font-size:12px;border-bottom:1px dotted #DCE3EA}
+
+/* ===== スマホ対応 ===== */
+.modebar{display:flex;gap:6px;padding:8px 16px;background:var(--band);align-items:center;flex-wrap:wrap}
+.modebar button{background:#2A4E72;color:#C9DBEC;border:0;padding:9px 18px;border-radius:5px;
+ font-size:13px;font-family:inherit;cursor:pointer}
+.modebar button.on{background:#fff;color:var(--band);font-weight:700}
+.modebar .mhint{color:#A9C3DC;font-size:11px;margin-left:auto}
+#siteview{display:none;padding:10px 12px 40px}
+body.site #siteview{display:block}
+body.site .wrap{display:none}
+.svhead{background:var(--band);color:#fff;border-radius:6px;padding:11px 13px;margin-bottom:10px;
+ font-size:15px;font-weight:700;line-height:1.5}
+.svhead span{display:block;font-size:12px;font-weight:400;color:#A9C3DC;margin-top:3px}
+.svrow{display:grid;grid-template-columns:58px 1fr;gap:10px;background:#fff;border:1px solid var(--line);
+ border-radius:6px;padding:10px;margin-bottom:6px}
+.svt{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;
+ font-size:15px;color:var(--band);font-weight:700;line-height:1.35}
+.svt small{display:block;font-weight:400;color:var(--sub);font-size:13px}
+.svnm{font-size:17px;font-weight:700;display:block;line-height:1.35}
+.svsub{font-size:13px;color:var(--sub);margin-top:3px}
+.svpos{margin-top:5px;background:#FFF3CD;border:1px solid #E8D9A8;border-radius:4px;
+ padding:5px 8px;font-size:15px;font-weight:700;color:#7A5A00}
+.svpos.ng{background:#FDF0EE;border-color:#E2B4AC;color:var(--stop)}
+.svrow.train{background:#F2F6FA;border-color:#C5D6E6}
+.svrow.train .svnm{color:var(--rail);font-size:16px}
+.svrow.ev{background:#FFF8E7;border-color:#E8D9A8}
+.svrow.ev .svnm{color:var(--amber);font-size:15px}
+.svrow.now{border:2px solid var(--stop);box-shadow:0 2px 12px rgba(192,57,43,.22)}
+.svnow{display:inline-block;background:var(--stop);color:#fff;font-size:11px;border-radius:3px;
+ padding:1px 8px;margin-bottom:4px}
+.svexit{font-size:13px;color:var(--green);font-weight:700;margin-top:4px}
+.svfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+
+@media(max-width:720px){
+ header{padding:12px 14px}header h1{font-size:17px}header p{display:none}
+ .tabs{padding:8px 10px 0}.tab{font-size:13px;padding:9px 12px}
+ .modebar{padding:8px 10px}.modebar .mhint{display:none}
+ .wrap{padding:10px;gap:10px}
+ .pad{padding:10px}
+ .ctl{gap:10px}
+ .ctl>div{flex:1 1 100%!important;min-width:0}
+ .ctl input,.ctl select{width:100%!important;font-size:16px;padding:9px 10px}
+ input,select,textarea{font-size:16px}
+ .ed,.ed.wide,.ed.cars,.ed.carn,.ed.doorn,.ed.ln,.ed.ln2,.viaadd{
+   width:100%!important;max-width:100%!important;text-align:left!important;
+   font-size:16px;min-height:34px;padding:4px 7px}
+ .posrow,.orow,.crow,.pairline,.pairedit{flex-wrap:wrap}
+ .posrow>*,.orow>*{min-width:0}
+ .btn,.btn.sm{padding:10px 15px;font-size:14px}
+ .mini{padding:7px 11px;font-size:13px}
+ .sitem{padding:7px 12px}.sitem button{padding:6px 11px;font-size:13px}
+ .stops li{padding:10px;gap:6px;cursor:default}
+ .stops li .grip{display:none}
+ .stops li .nm{flex:1 1 auto;min-width:0;font-size:15px;word-break:break-word}
+ .row{grid-template-columns:52px 18px 1fr}
+ .row .t{padding:6px 3px;font-size:12px}
+ .row .body{padding:6px 4px}
+ .stnsel{max-width:100%;font-size:15px;padding:5px}
+ table{font-size:12px}
+ #rich,#links{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .warn{margin:0 10px 10px}
+}
 </style>
 </head>
 <body>
@@ -169,7 +231,13 @@ th{background:#F2F5F8;font-size:11px;color:var(--band)}
   <p>使う駅も選べます。空欄（自動）にしておくと、いちばん早い駅の組み合わせを自動で選びます</p>
 </header>
 <div class="tabs" id="tabs"></div>
+<div class="modebar">
+<button id="mb_site" onclick="setMode('site')">現場モード（見る）</button>
+<button id="mb_edit" onclick="setMode('edit')">編集モード（作る）</button>
+<span class="mhint">現場モードはスマホで見る用。編集モードで並べ替え・修正ができます</span>
+</div>
 <div id="msg"></div>
+<div id="siteview"></div>
 
 <div class="wrap">
   <div>
@@ -296,7 +364,7 @@ th{background:#F2F5F8;font-size:11px;color:var(--band)}
 
   <div>
     <div class="card">
-      <h2>6. 巡回順（ドラッグで入れ替え）</h2>
+      <h2>6. 巡回順（▲▼かドラッグで入れ替え）</h2>
       <ul class="stops" id="stops"></ul>
       <div class="pad"><button class="btn ghost sm" onclick="clearAll()">このコースを空にする</button></div>
     </div>
@@ -773,7 +841,9 @@ function render(){
       li.innerHTML='<span class="grip">⠿</span><span class="ord">'+(i+1)+'</span><span class="nm">'+
         it.label+(it.min?'（'+it.min+'分）':'')+
         '<span class="meta">　'+(it.ph==="arrive"?'到着後':'移動前')+'</span></span>';}
-    li.innerHTML+='<button class="mini" onclick="rm('+i+')">×</button>';
+    li.innerHTML+='<button class="mini" onclick="mvI('+i+',-1)" title="上へ">▲</button>'+
+      '<button class="mini" onclick="mvI('+i+',1)" title="下へ">▼</button>'+
+      '<button class="mini" onclick="rm('+i+')" title="外す">×</button>';
     dnd(li,i);ul.appendChild(li);
   });
   const nOV=Object.keys(OV.stn).length+Object.keys(OV.seg).length+Object.keys(OV.pair).length;
@@ -1565,8 +1635,67 @@ function impAll(e){const f=e.target.files[0];if(!f)return;const r=new FileReader
     if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{}};
     buildPicker();render();say("読み込みました。")}catch(err){say("ファイルを読めませんでした。")}};
   r.readAsText(f)}
+
+/* ===== 現場モード（スマホ表示） ===== */
+function mvI(i,d){const L=C().items,j=i+d;if(j<0||j>=L.length)return;
+  const x=L.splice(i,1)[0];L.splice(j,0,x);render()}
+let MODE="edit",_svScrolled=false;
+function setMode(m){
+  MODE=(m==="site")?"site":"edit";
+  document.body.classList.toggle("site",MODE==="site");
+  try{localStorage.setItem("nagi-rb-mode",MODE)}catch(e){}
+  const a=document.getElementById("mb_site"),b=document.getElementById("mb_edit");
+  if(a)a.classList.toggle("on",MODE==="site");
+  if(b)b.classList.toggle("on",MODE!=="site");
+  if(MODE==="site")renderSite();
+}
+function renderSite(){
+  const el=document.getElementById("siteview");if(!el)return;
+  const c=C();
+  if(!c||!c.items.length){
+    el.innerHTML='<div class="svhead">このコースにはまだ店舗が入っていません<span>'+
+      '「編集モード（作る）」から店舗を追加してください</span></div>';return}
+  const D=compactRows(ci),rows=D.rows;
+  const d=new Date();
+  const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const nowM=d.getHours()*60+d.getMinutes();
+  let cur=-1;
+  if(c.date===today)rows.forEach((r,k)=>{const t=t2m(r.c[0]);if(t!=null&&t<=nowM)cur=k});
+  const p=D.title.split("｜");
+  let h='<div class="svhead">'+esc((p[0]||"").trim())+
+    '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>';
+  rows.forEach((r,k)=>{
+    const v=r.c,cls=(r.cls==="train")?"train":((r.cls==="ev")?"ev":"stop");
+    let b=(k===cur)?'<span class="svnow">いま</span>':"";
+    if(r.cls==="train"){
+      b+='<span class="svnm">'+esc(v[3])+'</span>';
+      if(v[2])b+='<div class="svsub">'+esc(v[2])+'</div>';
+      if(v[4])b+='<div class="svsub">'+esc(v[4])+'</div>';
+      const ps=v[5]||"要確認";
+      b+='<div class="svpos'+(ps==="要確認"?" ng":"")+'">'+esc(ps)+'</div>';
+    }else{
+      b+='<span class="svnm">'+esc(v[3]||v[2])+'</span>';
+      if(v[3]&&v[2])b+='<div class="svsub">'+esc(v[2])+'</div>';
+    }
+    if(v[6])b+='<div class="svexit">'+esc(v[6]).replace(/\n/g,"　／　")+'</div>';
+    h+='<div class="svrow '+cls+((k===cur)?" now":"")+'">'+
+      '<div class="svt">'+esc(v[0])+(v[1]?'<small>'+esc(v[1])+'</small>':'')+'</div><div>'+b+'</div></div>';
+  });
+  h+='<div class="svfoot"><button class="btn" onclick="dlPdf('+ci+')">この日をPDFで保存・印刷</button>'+
+     '<button class="btn ghost" onclick="dlXls('+ci+')">Excel</button></div>';
+  el.innerHTML=h;
+  if(!_svScrolled){const n=el.querySelector(".svrow.now");
+    if(n){_svScrolled=true;setTimeout(()=>n.scrollIntoView({block:"center",behavior:"smooth"}),250)}}
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();boot();
+(function(){
+  const _r=render;
+  render=function(){_r.apply(this,arguments);if(MODE==="site"){try{renderSite()}catch(e){}}};
+  let m=null;try{m=localStorage.getItem("nagi-rb-mode")}catch(e){}
+  if(!m)m=(window.innerWidth<=720)?"site":"edit";
+  setMode(m);
+})();
 </script>
 </body>
 </html>
