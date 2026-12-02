@@ -21,11 +21,17 @@
  * シートは自動で作られます。手で触る必要はありません。
  *   courses … コース1件＝1行（id / 名前 / 日付 / 更新 / 更新者 / 中身）
  *   ov      … 号車・出口・徒歩分などの共通の修正（1行）
+ *   stores  … 店舗の一覧（電話・住所・出口など／ボタンで書き出し）
+ *   segs    … 区間の一覧（路線・番線・乗車位置・確認状況／ボタンで書き出し）
+ *   photos  … 現場から送られてきた写真（サムネイル付き。読み取ったら「読み取り結果」に記入）
+ *             写真の実体は、同じフォルダの「環境整備点検_現場写真」に入ります
  */
 
 var SH_C = 'courses';
 var SH_O = 'ov';
+var SH_P = 'photos';
 var TZ   = 'Asia/Tokyo';
+var PHOTO_FOLDER = '環境整備点検_現場写真';
 
 function sheet_(name, headers, textCols) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -69,6 +75,15 @@ function readCourses_() {
   }
   out.sort(function (a, b) { return (a.date + a.name < b.date + b.name) ? -1 : 1; });
   return out;
+}
+
+/** 写真の置き場（スプレッドシートと同じ場所に作る） */
+function photoFolder_() {
+  var ss = SpreadsheetApp.getActive();
+  var parents = DriveApp.getFileById(ss.getId()).getParents();
+  var base = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  var it = base.getFoldersByName(PHOTO_FOLDER);
+  return it.hasNext() ? it.next() : base.createFolder(PHOTO_FOLDER);
 }
 
 function readOV_() {
@@ -175,6 +190,26 @@ function doPost(e) {
       if (cur.row > 0) so.getRange(cur.row, 1, 1, 4).setValues([rec2]);
       else so.appendRow(rec2);
       return out_({ ok: true, updated: t, OV: m });
+    }
+
+    // ---- 現場から送られてきた写真を Drive に置く ----
+    if (b.action === 'savePhoto') {
+      var m = String(b.data || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+      if (!m) return out_({ ok: false, error: '画像が読み取れませんでした' });
+      var fol = photoFolder_();
+      var stamp = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmmss');
+      var nm = (String(b.label || 'genba').replace(/[\\/:*?"<>|]/g, '_')) + '_' + stamp + '.jpg';
+      var file = fol.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nm));
+      try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); }
+      catch (e1) { try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) {} }
+      var sp = sheet_(SH_P, ['いつ', 'だれ', '区間・店', '写真', '読み取り結果', '反映した'], [1]);
+      var row = sp.getLastRow() + 1;
+      sp.appendRow([now_(), by, String(b.label || ''),
+                    '=IMAGE("https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400")',
+                    '', '']);
+      sp.setRowHeight(row, 120);
+      sp.getRange(row, 4).setNote(file.getUrl());
+      return out_({ ok: true, url: file.getUrl(), id: file.getId() });
     }
 
     if (b.action === 'saveAll') {           // 最初の一括登録用

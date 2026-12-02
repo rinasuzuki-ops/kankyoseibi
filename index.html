@@ -304,6 +304,20 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+.phrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.phbtn{display:inline-block;background:#fff;border:1px dashed #9FB6CB;color:var(--band);
+ border-radius:5px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer}
+.phbtn input{display:none}
+.phn{font-size:11px;color:var(--sub);flex:1 1 140px;line-height:1.5}
+.phprev{margin-top:7px}
+.phprev img{max-width:100%;max-height:150px;border-radius:5px;border:1px solid var(--line);display:block}
+.phprev span{display:inline-block;font-size:11px;color:var(--green);margin:4px 8px 0 0}
+#phpend{display:none}
+#phpend.on{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;
+ background:#FFF8E7;border:1px solid #E8D9A8;border-radius:5px;padding:8px 10px}
+#phpend b{font-size:13px;color:#8A6212}
+#phpend span{font-size:11px;color:var(--sub);flex:1 1 120px}
+
 /* 現場で記録する */
 .fdb{display:none;margin-top:7px;background:#fff;border:1px solid #C3D2E0;color:var(--band);
  border-radius:5px;padding:7px 13px;font-family:inherit;font-size:13px;cursor:pointer}
@@ -1939,6 +1953,7 @@ function renderSite(){
   const p=D.title.split("｜");
   let h='<div class="svhead">'+esc((p[0]||"").trim())+
     '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>'+
+    '<div id="phpend"></div>'+
     '<div class="recsw"><button class="'+(RECM?"on":"")+'" onclick="tgRec()">'+
     (RECM?"✎ 記録できます":"✎ 記録ボタンを出す")+'</button>'+
     '<span>'+(RECM?"ちがっていたら、その場で直してください。全員に届きます。"
@@ -1970,6 +1985,7 @@ function renderSite(){
   h+='<div class="svfoot"><button class="btn" onclick="dlPdf('+ci+')">この日をPDFで保存・印刷</button>'+
      '<button class="btn ghost" onclick="dlXls('+ci+')">Excel</button></div>';
   el.innerHTML=h;
+  try{phBadge()}catch(e){}
   if(!_svScrolled){const n=el.querySelector(".svrow.now");
     if(n){_svScrolled=true;setTimeout(()=>n.scrollIntoView({block:"center",behavior:"smooth"}),250)}}
 }
@@ -2739,6 +2755,11 @@ function fieldForm(k,r){
   const nm=who()||"";
   const who_='<div class="fdr"><label>記録する人</label>'+
     '<input id="f_who" value="'+esc(nm)+'" placeholder="お名前"></div>';
+  const ph_='<div class="phrow"><label class="phbtn">写真を撮る／選ぶ'+
+    '<input type="file" accept="image/*" capture="environment" '+
+    'onchange="phPick(event,\''+String(k).replace(/'/g,"\\'")+'\')"></label>'+
+    '<span class="phn">わからない所は、写真だけ送ってもらえれば大丈夫です</span></div>'+
+    '<div id="phprev" class="phprev"></div>';
   if(k.indexOf("seg:")===0){
     const p=r.pos||{};
     return '<div class="fdform" id="fdform"><b>'+esc(k.slice(4).replace(">","→"))+'　実際はどうでしたか</b>'+
@@ -2746,7 +2767,7 @@ function fieldForm(k,r){
       '<div class="fdr"><label>号車</label><input id="f_car" value="'+esc(p.car||"")+'" placeholder="6号車"></div>'+
       '<div class="fdr"><label>ドア</label><input id="f_door" value="'+esc(p.door||"")+'" placeholder="1番ドア"></div>'+
       '<div class="fdr"><label>番線・行先</label><input id="f_track" value="'+esc(r.track||"")+'" placeholder="3番線　高尾行"></div>'+
-      who_+
+      who_+ph_+
       '<div class="fdb2"><button class="btn sm" onclick="saveFieldSeg(\''+k.slice(4).replace(/'/g,"\\'")+'\')">この内容で記録する</button>'+
       '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div>'+
       '<p class="fdn">いまは「'+esc(r.stat||"")+'」です。記録すると「現地で確定」になり、全員に届きます。</p></div>';
@@ -2756,31 +2777,44 @@ function fieldForm(k,r){
     '<div class="fdr"><label>出口</label><input id="f_ex" value="'+esc(r.ex||"")+'" placeholder="中央口"></div>'+
     '<div class="fdr"><label>駅から徒歩</label><input id="f_w" type="number" inputmode="numeric" value="'+
       (r.wmin==null?"":r.wmin)+'" placeholder="5"> 分</div>'+
-    who_+
+    who_+ph_+
     '<div class="fdb2"><button class="btn sm" onclick="saveFieldStn(\''+pp[0]+'\',\''+esc(pp[1])+'\')">この内容で記録する</button>'+
     '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div></div>';
 }
 function saveFieldSeg(key){
   const nm=fdv("f_who");if(nm)setWho(nm);
   const cars=fdv("f_cars"),car=fdv("f_car"),door=fdv("f_door"),track=fdv("f_track");
-  if(!cars&&!car&&!door&&!track){say("何も入っていません");return}
+  if(!cars&&!car&&!door&&!track&&!PHNEW){say("何も入っていません");return}
+  if(!cars&&!car&&!door&&!track){          /* 写真だけの報告 */
+    const lb=key.replace(">","→");
+    phAttach("seg:"+key,lb,nm).then(()=>{FOPEN="";renderSite();phBadge()});
+    say("写真を送りました（"+lb+"）");return;
+  }
   const o=OV.seg[key]=OV.seg[key]||{};
   if(cars||car||door)o.pos=[{cars:cars,car:car,door:door}];
   if(track)o.track=track;
   o.by=nm||o.by||"";o.at=today_();
   FOPEN="";save();render();
+  phAttach("seg:"+key,key.replace(">","→"),nm).then(()=>phBadge());
   pushField("「"+key.replace(">","→")+"」を記録しました");
 }
 function saveFieldStn(id,stn){
   const nm=fdv("f_who");if(nm)setWho(nm);
   const ex=fdv("f_ex"),w=fdv("f_w");
-  if(!ex&&!w){say("何も入っていません");return}
+  if(!ex&&!w&&!PHNEW){say("何も入っていません");return}
+  if(!ex&&!w){
+    const lb=(st(id)?st(id).name:"")+"／"+stn+"駅";
+    phAttach("stn:"+id+"|"+stn,lb,nm).then(()=>{FOPEN="";renderSite();phBadge()});
+    say("写真を送りました（"+lb+"）");return;
+  }
   const k=id+"|"+stn;OV.stn[k]=OV.stn[k]||{};
   if(ex)OV.stn[k].ex=ex;
   if(w)OV.stn[k].w=parseInt(w)||0;
   OV.stn[k].by=nm||OV.stn[k].by||"";OV.stn[k].at=today_();
   FOPEN="";save();render();
-  pushField("「"+(st(id)?st(id).name:"")+"／"+stn+"駅」を記録しました");
+  const lb2=(st(id)?st(id).name:"")+"／"+stn+"駅";
+  phAttach("stn:"+id+"|"+stn,lb2,nm).then(()=>phBadge());
+  pushField("「"+lb2+"」を記録しました");
 }
 /* 記録したら、その場で全員の保存先へ送る */
 function pushField(msg){
@@ -2789,6 +2823,85 @@ function pushField(msg){
   post_({action:"saveOV",OV:OV,by:who()||"現場"}).then(o=>{
     say((o&&o.ok)?msg+"　全員に届きました":msg+"（送信できませんでした。電波の良い所でもう一度）");
   }).catch(()=>say(msg+"（送信できませんでした。電波の良い所でもう一度）"));
+}
+
+/* ===== 写真で報告する =====
+   その場では撮るだけ。読み取って確定するのは、あとで事務所から */
+const PHKEY="nagi-rb-photos";
+let PHPEND=[];          /* まだ送れていない写真（この端末のなか） */
+function phLoad(){try{PHPEND=JSON.parse(lsGet(PHKEY)||"[]")}catch(e){PHPEND=[]}}
+function phSave(){try{lsSet(PHKEY,JSON.stringify(PHPEND))}catch(e){
+  say("この端末に写真を置ききれません。先に「送る」を押してください。")}}
+/* 写真を小さくしてから持つ（通信が細くても送れるように） */
+function phShrink(file){
+  return new Promise((ok,ng)=>{
+    const fr=new FileReader();
+    fr.onerror=()=>ng(new Error("読めません"));
+    fr.onload=()=>{
+      const im=new Image();
+      im.onerror=()=>ng(new Error("画像ではありません"));
+      im.onload=()=>{
+        const M=1100,s=Math.min(1,M/Math.max(im.width,im.height));
+        const cv=document.createElement("canvas");
+        cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
+        cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+        ok(cv.toDataURL("image/jpeg",0.68));
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+let PHNEW=null;         /* いま選んだ写真（保存を押すまで仮置き） */
+function phPick(ev,label){
+  const f=ev.target.files&&ev.target.files[0];if(!f)return;
+  say("写真を読み込んでいます…");
+  phShrink(f).then(d=>{
+    PHNEW={data:d,label:label};
+    const e=document.getElementById("phprev");
+    if(e)e.innerHTML='<img src="'+d+'" alt="撮った写真"><span>この写真をいっしょに送ります</span>'+
+      '<button class="mini" onclick="PHNEW=null;document.getElementById(\'phprev\').innerHTML=\'\'">取り消す</button>';
+    say("写真を読み込みました");
+  }).catch(()=>say("この写真は読み込めませんでした"));
+}
+/* 記録といっしょに写真を預ける。送れなければ端末に貯めておく */
+function phAttach(key,label,by){
+  if(!PHNEW)return Promise.resolve(null);
+  const rec={key:key,label:label,data:PHNEW.data,by:by||"",at:today_(),id:"p"+Date.now().toString(36)};
+  PHNEW=null;
+  return phSend(rec).catch(()=>{PHPEND.push(rec);phSave();
+    say("写真はこの端末に預かりました。電波の良い所で「写真を送る」を押してください。");return null});
+}
+function phSend(rec){
+  if(!gasURL())return Promise.reject(new Error("保存先なし"));
+  return post_({action:"savePhoto",key:rec.key,label:rec.label,data:rec.data,
+                by:rec.by,at:rec.at}).then(o=>{
+    if(!o||!o.ok)throw new Error((o&&o.error)||"送れません");
+    return o;
+  });
+}
+/* 貯まっている写真をまとめて送る */
+function phFlush(){
+  phLoad();
+  if(!PHPEND.length){say("送る写真はありません");return}
+  say(PHPEND.length+"枚を送っています…");
+  const left=[];let n=0;
+  const step=(i)=>{
+    if(i>=PHPEND.length){PHPEND=left;phSave();render();
+      say(n+"枚を送りました"+(left.length?("／"+left.length+"枚は送れませんでした"):""));return}
+    phSend(PHPEND[i]).then(()=>{n++}).catch(()=>{left.push(PHPEND[i])}).then(()=>step(i+1));
+  };
+  step(0);
+}
+function phBadge(){
+  phLoad();
+  const el=document.getElementById("phpend");if(!el)return;
+  if(!PHPEND.length){el.className="";el.innerHTML="";return}
+  el.className="on";
+  el.innerHTML='<b>まだ送れていない写真が '+PHPEND.length+'枚あります</b>'+
+    '<span>'+PHPEND.map(x=>esc(x.label)).slice(0,3).join("／")+
+    (PHPEND.length>3?" ほか":"")+'</span>'+
+    '<button class="btn sm" onclick="phFlush()">いま送る</button>';
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
