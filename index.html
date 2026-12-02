@@ -926,10 +926,17 @@ function addC(){courses.push({name:"新しいコース",date:C().date,start:"09:
 let delArm=false;
 function delC(){
   if(courses.length<2){say("最後の1コースは削除できません。");return}
-  if(!delArm){delArm=true;render();say("もう一度押すと「"+C().name+"」を削除します");
+  if(!delArm){delArm=true;render();
+    say("もう一度押すと「"+C().name+"」を削除します"+(gasURL()?"（全員の保存先からも消えます）":""));
     setTimeout(()=>{delArm=false;render()},5000);return}
-  const nm=C().name;courses.splice(ci,1);ci=Math.max(0,ci-1);delArm=false;render();
-  say("「"+nm+"」を削除しました")}
+  const c=C(),nm=c.name,id=cid(c);
+  courses.splice(ci,1);ci=Math.max(0,ci-1);delArm=false;render();
+  if(!gasURL()){say("「"+nm+"」を削除しました");return}
+  say("「"+nm+"」を削除しました（保存先からも消しています…）");
+  post_({action:"deleteCourse",id:id,by:who()}).then(o=>{
+    say((o&&o.ok)?("「"+nm+"」を削除しました（全員の保存先からも消えました）")
+                 :("「"+nm+"」は手元から消しました。保存先には残っているかもしれません"));
+  }).catch(()=>say("「"+nm+"」は手元から消しました。保存先には残っているかもしれません"));}
 function say(m){const e=document.getElementById("msg");if(!e)return;
   e.textContent=m;e.style.display="block";clearTimeout(window._mt);
   window._mt=setTimeout(()=>{e.style.display="none"},4000)}
@@ -1126,6 +1133,7 @@ function render(){
   document.getElementById("cwaddr").value=C().waddr||"";
   const db=document.getElementById("delbtn");
   if(db){db.textContent=delArm?"もう一度押すと削除されます":"このコースを削除";
+    db.title="間違えて作ったコースを消します。保存先からも消えます。";
     db.style.color=delArm?"#C0392B":"";db.style.borderColor=delArm?"#C0392B":""}
   const ul=document.getElementById("stops");ul.innerHTML="";
   C().items.forEach((it,i)=>{
