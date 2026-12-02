@@ -304,6 +304,26 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+/* 現場で記録する */
+.fdb{display:none;margin-top:7px;background:#fff;border:1px solid #C3D2E0;color:var(--band);
+ border-radius:5px;padding:7px 13px;font-family:inherit;font-size:13px;cursor:pointer}
+body.rec .fdb{display:inline-block}
+.recsw{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.recsw button{background:#fff;border:1px solid #C3D2E0;color:var(--band);border-radius:20px;
+ padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.recsw button.on{background:#B9822B;border-color:#B9822B;color:#fff}
+.recsw span{font-size:11px;color:var(--sub);line-height:1.5}
+.fdb.on{background:#B9822B;border-color:#B9822B;color:#fff}
+.fdby{margin-left:8px;font-size:11px;color:var(--sub)}
+.fdform{margin-top:8px;background:#F7FAFC;border:1px solid #B9C8D8;border-radius:6px;padding:10px}
+.fdform>b{display:block;font-size:13px;margin-bottom:7px}
+.fdr{display:flex;align-items:center;gap:7px;margin-bottom:6px;font-size:13px}
+.fdr label{flex:0 0 76px;color:var(--sub)}
+.fdr input{flex:1 1 auto;min-width:0;font-family:inherit;font-size:16px;padding:8px;
+ border:1px solid var(--line);border-radius:4px;background:#fff}
+.fdb2{display:flex;gap:7px;margin-top:9px}
+.fdn{margin:7px 0 0;font-size:11px;color:var(--sub);line-height:1.6}
+
 .stale{background:#FDF0EE;border:1px solid #E2B4AC;border-radius:4px;padding:6px 8px;
  margin:0 0 6px;font-size:12px;color:#8C3A2C;line-height:1.7}
 #relink{display:none}
@@ -742,7 +762,8 @@ function rawLeg(a,b){
     if(o.door!=null)g.door=o.door;
     if(o.line!=null)g.line=o.line;
     if(o.track!=null)g.track=o.track;
-    if(o.pos!=null){g.pos=o.pos;g.fixed=true}}
+    if(o.pos!=null){g.pos=o.pos;g.fixed=true}
+    if(o.by)g.by=o.by; if(o.at)g.at=o.at;}
   return g;
 }
 /* 出発駅・到着駅の最適な組み合わせを選ぶ */
@@ -1475,12 +1496,14 @@ function compactRows(i){
   const title=fmtD(c.date)+"　"+c.name+"　｜　"+stops.length+"拠点"+
     (first?"　｜　集合 "+m2t(first.a-MT)+"（"+meetName(c,first)+"）":"")+"　｜　終了予定 "+m2t(R.end);
   const rows=[];let walk="",outx="";
-  const add=(cls,a,warn,alt,sid)=>{const t=String(a[0]||"").split(/[-→]/);
-    rows.push({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),warn:!!warn,alt:alt||[],sid:sid||""})};
+  const add=(cls,a,warn,alt,sid,xt)=>{const t=String(a[0]||"").split(/[-→]/);
+    rows.push(Object.assign({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),
+      warn:!!warn,alt:alt||[],sid:sid||""},xt||{}))};
   R.rows.forEach(r=>{
     if(r.k==="stop"){
       if(r===first)add("ev",[m2t(r.a-MT),"集合",meetName(c,first),"","",""]);
-      add("stop",[m2t(r.a)+"-"+m2t(r.b),walk||"点検",r.s.name,"","",outx],false,null,r.s.id);walk="";outx="";
+      add("stop",[m2t(r.a)+"-"+m2t(r.b),walk||"点検",r.s.name,"","",outx],false,null,r.s.id,
+        {stn:r.stn.s,ex:r.stn.ex||"",wmin:r.stn.w});walk="";outx="";
     }else if(r.k==="pair"){walk="徒歩"+r.w+"分";
     }else if(r.k==="ev"){
       add("ev",[m2t(r.t)+(r.min?"-"+m2t(r.t+r.min):""),"",evLabel(r),"","",""]);
@@ -1499,7 +1522,9 @@ function compactRows(i){
         if(k===N-1)outx="出 "+(r.sb.ex||"—")+"（"+r.sb.w+"分）";
         add("train",[m2t(x.dep)+"→"+m2t(x.arr),k===0?"電車":"乗換"+x.tw+"分",
           x.from+" → "+x.to,[g.line,g.track].filter(v=>v).join(" "),ps||"要確認",io.join("\n")],
-          !ps,(k===0?(r.alt||[]):[]));
+          !ps,(k===0?(r.alt||[]):[]),"",
+          {seg:g.key,track:g.track||"",pos:posOf(g)[0]||{},
+           by:g.by||"",at:g.at||"",stat:statusOf(g)});
       });
     }
   });
@@ -1912,7 +1937,11 @@ function renderSite(){
   if(c.date===today)rows.forEach((r,k)=>{const t=t2m(r.c[0]);if(t!=null&&t<=nowM)cur=k});
   const p=D.title.split("｜");
   let h='<div class="svhead">'+esc((p[0]||"").trim())+
-    '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>';
+    '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>'+
+    '<div class="recsw"><button class="'+(RECM?"on":"")+'" onclick="tgRec()">'+
+    (RECM?"記録モード：オン":"✎ 気づいたことを記録")+'</button>'+
+    '<span>'+(RECM?"各カードの「ちがった・記録する」から直せます。直した内容は全員に届きます。"
+                 :"号車・ドア・出口がちがったら、その場で直せます。")+'</span></div>';
   rows.forEach((r,k)=>{
     const v=r.c,cls=(r.cls==="train")?"train":((r.cls==="ev")?"ev":"stop");
     let b=(k===cur)?'<span class="svnow">いま</span>':"";
@@ -1924,12 +1953,14 @@ function renderSite(){
       b+='<div class="svpos'+(ps==="要確認"?" ng":"")+'">'+esc(ps)+'</div>';
       if(r.alt&&r.alt.length)
         b+='<div class="svalt">早まったら／遅れたら　'+r.alt.map(a=>esc(a)).join('　・　')+'</div>';
+      if(r.seg)b+=fieldBtn("seg:"+r.seg,r);
     }else{
       b+='<span class="svnm">'+esc(v[3]||v[2])+'</span>';
       if(v[3]&&v[2])b+='<div class="svsub">'+esc(v[2])+'</div>';
       if(r.sid){const tl=telOf(r.sid);
         b+=tl?'<div><a class="svtel" href="'+esc(telHref(tl))+'">電話 '+esc(tl)+'</a></div>'
              :'<div><span class="svtel no">電話番号なし</span></div>';}
+      if(r.sid&&r.stn)b+=fieldBtn("stn:"+r.sid+"|"+r.stn,r);
     }
     if(v[6])b+='<div class="svexit">'+esc(v[6]).replace(/\n/g,"　／　")+'</div>';
     h+='<div class="svrow '+cls+((k===cur)?" now":"")+'">'+
@@ -2068,11 +2099,15 @@ const DFIX={
  "立川>拝島":{bad:o=>JSON.stringify(o.pos||[]).indexOf("番線")>=0,
    set:{pos:[],track:"5番線"},what:"乗車位置に番線が入っていた"},
  "池袋>駒込":{bad:o=>!JSON.stringify(o.pos||[]).match(/3番ドア/),
-   set:{pos:[{cars:"11両編成",car:"4号車",door:"3番ドア"}]},what:"12/2 現地確認 駒込着は4号車3番ドア"}};
+   set:{pos:[{cars:"11両編成",car:"4号車",door:"3番ドア"}]},what:"12/2 現地確認 駒込着は4号車3番ドア"},
+ "高円寺>西荻窪":{make:true,bad:o=>!JSON.stringify(o.pos||[]).match(/6号車/),
+   set:{pos:[{cars:"",car:"6号車",door:"1番ドア"}],by:"鈴木",at:"12/2"},
+   what:"12/2 現地確認 西荻窪着は6号車1番ドア"}};
 function fixData(){
   const done=[];
   Object.keys(DFIX).forEach(k=>{
-    const o=(OV.seg||{})[k];if(!o)return;
+    let o=(OV.seg||{})[k];
+    if(!o){ if(!DFIX[k].make)return; o=OV.seg[k]={}; }
     if(!DFIX[k].bad(o))return;
     Object.assign(o,DFIX[k].set);done.push(k+"（"+DFIX[k].what+"）");
   });
@@ -2086,7 +2121,10 @@ function fixData(){
     say("データの修正を反映しました");
   }).catch(()=>pubMsg(done.length+"件を直しました（共有先への反映は失敗）"));
 }
+function san(x){const s=String(x||"").trim();
+  return s?(/(さん|ちゃん|様)$/.test(s)?s:s+"さん"):""}
 function statusOf(g){
+  if(g.fixed&&g.by)return "現地で確定（"+g.at+" "+san(g.by)+"）";
   return g.fixed?"現地で確定":(g.src==="ops"?"運行表で確定":(g.src==="web"?"ウェブ調べ":
     (g.none?"データなし":(g.rev?"逆方向流用・要確認":(g.fresh?"前回使用値（未検証）":"しばらく未使用")))));
 }
@@ -2672,6 +2710,82 @@ function reLinks(R){
     '<div style="margin-top:6px"><button class="btn sm" onclick="if(!BULKON)tgBulk();'+
     'setTimeout(()=>{const e=document.getElementById(\'bkt\');if(e){e.scrollIntoView({block:\'center\'});e.focus()}},80)">'+
     'まとめて貼り付けを開く</button></div>';
+}
+
+/* ===== 現場でその場に記録する（誰でも・スマホで） =====
+   気づいた人がその場で直す。直した内容は全員の保存先へ送られる */
+let FOPEN="",RECM=false;
+function tgRec(){RECM=!RECM;if(!RECM)FOPEN="";
+  document.body.classList.toggle("rec",RECM);renderSite();
+  say(RECM?"記録モードにしました。気づいたところを直してください。":"記録モードを終わりました。")}
+function tgField(k){FOPEN=(FOPEN===k)?"":k;renderSite();
+  setTimeout(()=>{const e=document.getElementById("fdform");
+    if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},80)}
+function fdv(id){const e=document.getElementById(id);return e?String(e.value||"").trim():""}
+function today_(){const d=new Date();
+  return (d.getMonth()+1)+"/"+d.getDate()}
+function fieldBtn(k,r){
+  const open=(FOPEN===k);
+  let s='<div><button class="fdb'+(open?" on":"")+'" onclick="tgField(\''+k.replace(/'/g,"\\'")+'\')">'+
+    (open?"とじる":"ちがった・記録する")+'</button>'+
+    ((r.by&&!open)?'<span class="fdby">'+esc(r.at||"")+' '+esc(san(r.by))+'が記録</span>':'')+'</div>';
+  if(open)s+=fieldForm(k,r);
+  return s;
+}
+function fieldForm(k,r){
+  const nm=who()||"";
+  const who_='<div class="fdr"><label>記録する人</label>'+
+    '<input id="f_who" value="'+esc(nm)+'" placeholder="お名前"></div>';
+  if(k.indexOf("seg:")===0){
+    const p=r.pos||{};
+    return '<div class="fdform" id="fdform"><b>'+esc(k.slice(4).replace(">","→"))+'　実際はどうでしたか</b>'+
+      '<div class="fdr"><label>編成</label><input id="f_cars" value="'+esc(p.cars||"")+'" placeholder="10両編成"></div>'+
+      '<div class="fdr"><label>号車</label><input id="f_car" value="'+esc(p.car||"")+'" placeholder="6号車"></div>'+
+      '<div class="fdr"><label>ドア</label><input id="f_door" value="'+esc(p.door||"")+'" placeholder="1番ドア"></div>'+
+      '<div class="fdr"><label>番線・行先</label><input id="f_track" value="'+esc(r.track||"")+'" placeholder="3番線　高尾行"></div>'+
+      who_+
+      '<div class="fdb2"><button class="btn sm" onclick="saveFieldSeg(\''+k.slice(4).replace(/'/g,"\\'")+'\')">この内容で記録する</button>'+
+      '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div>'+
+      '<p class="fdn">いまは「'+esc(r.stat||"")+'」です。記録すると「現地で確定」になり、全員に届きます。</p></div>';
+  }
+  const pp=k.slice(4).split("|");
+  return '<div class="fdform" id="fdform"><b>'+esc(r.c[3]||"")+'（'+esc(pp[1])+'駅）　実際はどうでしたか</b>'+
+    '<div class="fdr"><label>出口</label><input id="f_ex" value="'+esc(r.ex||"")+'" placeholder="中央口"></div>'+
+    '<div class="fdr"><label>駅から徒歩</label><input id="f_w" type="number" inputmode="numeric" value="'+
+      (r.wmin==null?"":r.wmin)+'" placeholder="5"> 分</div>'+
+    who_+
+    '<div class="fdb2"><button class="btn sm" onclick="saveFieldStn(\''+pp[0]+'\',\''+esc(pp[1])+'\')">この内容で記録する</button>'+
+    '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div></div>';
+}
+function saveFieldSeg(key){
+  const nm=fdv("f_who");if(nm)setWho(nm);
+  const cars=fdv("f_cars"),car=fdv("f_car"),door=fdv("f_door"),track=fdv("f_track");
+  if(!cars&&!car&&!door&&!track){say("何も入っていません");return}
+  const o=OV.seg[key]=OV.seg[key]||{};
+  if(cars||car||door)o.pos=[{cars:cars,car:car,door:door}];
+  if(track)o.track=track;
+  o.by=nm||o.by||"";o.at=today_();
+  FOPEN="";save();render();
+  pushField("「"+key.replace(">","→")+"」を記録しました");
+}
+function saveFieldStn(id,stn){
+  const nm=fdv("f_who");if(nm)setWho(nm);
+  const ex=fdv("f_ex"),w=fdv("f_w");
+  if(!ex&&!w){say("何も入っていません");return}
+  const k=id+"|"+stn;OV.stn[k]=OV.stn[k]||{};
+  if(ex)OV.stn[k].ex=ex;
+  if(w)OV.stn[k].w=parseInt(w)||0;
+  OV.stn[k].by=nm||OV.stn[k].by||"";OV.stn[k].at=today_();
+  FOPEN="";save();render();
+  pushField("「"+(st(id)?st(id).name:"")+"／"+stn+"駅」を記録しました");
+}
+/* 記録したら、その場で全員の保存先へ送る */
+function pushField(msg){
+  say(msg+"（送信中…）");
+  if(!gasURL()){say(msg+"（この端末にだけ保存しました）");return}
+  post_({action:"saveOV",OV:OV,by:who()||"現場"}).then(o=>{
+    say((o&&o.ok)?msg+"　全員に届きました":msg+"（送信できませんでした。電波の良い所でもう一度）");
+  }).catch(()=>say(msg+"（送信できませんでした。電波の良い所でもう一度）"));
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
