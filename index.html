@@ -293,6 +293,16 @@ body.site .wrap{display:none}
 .bkr.alt{background:#FFF8E7;border-color:#E8D9A8}
 .alts{color:var(--amber);font-weight:700}
 @media(max-width:720px){#bulk textarea{font-size:16px}.bkr{flex-wrap:wrap}}
+
+.svtel{display:inline-block;margin-top:6px;background:#E8F3EC;border:1px solid #BFD9C8;
+ border-radius:4px;padding:6px 11px;font-size:16px;font-weight:700;color:#1C6B50;text-decoration:none}
+.svtel:active{background:#D6E9DD}
+.svtel.no{background:none;border:0;padding:2px 0 0;color:var(--sub);font-weight:400;font-size:12px}
+#telbox{margin-top:10px;border-top:1px dotted #C5D6E6;padding-top:8px}
+#telbox textarea{width:100%;min-height:90px;font-family:inherit;font-size:13px;padding:7px;
+ border:1px solid var(--line);border-radius:4px;resize:vertical;line-height:1.5}
+.telv{margin-top:5px;font-size:12px;line-height:1.7}
+@media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 </style>
 </head>
 <body>
@@ -389,10 +399,21 @@ body.site .wrap{display:none}
           </div>
           <select class="nf" id="n_blk"></select>
           <input class="nf" id="n_addr" placeholder="住所（Googleマップ用・任意だが入れると便利）">
+          <input class="nf" id="n_tel" placeholder="電話番号（例：03-1234-5678）">
           <button class="btn sm" onclick="saveNew()">この新店を登録する</button>
           <p class="hint">登録すると検索・ブロック一覧に出ます。自動保存されるので毎回入れ直す必要はありません。</p>
         </div>
         <div id="newlist"></div>
+        <div id="telbox">
+          <b style="font-size:13px">電話番号をまとめて入れる</b>
+          <span class="meta" id="telcnt"></span>
+          <p class="hint" style="margin:3px 0 5px">「店名　電話番号」を1行ずつ。タブ・カンマ・スペース区切りのどれでも。
+          店舗一覧のスプレッドシートから2列ぶんコピーして、そのまま貼れます。</p>
+          <textarea id="telt" placeholder="池袋ニューともちん　03-1234-5678&#10;駒込なぎちゃん　03-2345-6789"
+            oninput="TELT=this.value;prevTel()"></textarea>
+          <div id="telv" class="telv"></div>
+          <button class="btn sm" onclick="applyTel()">この内容で入れる</button>
+        </div>
       </div>
       <div class="pad" style="border-top:1px solid #EDF0F3">
         <button class="btn ghost sm" onclick="toggleImp()">Excel・CSVからまとめて登録</button>
@@ -1124,7 +1145,10 @@ function render(){
         '<div class="rail"><span class="dot"></span></div><div class="body">'+
         '<div class="stopname">'+r.s.name+'</div><div class="meta">集合 <b>'+m2t(r.a-n("meet"))+'</b>　'+r.stn.s+'駅'+
         (r.stn.ex?'／出口 '+r.stn.ex:'')+(r.s.note?'　<b style="color:#8A6212">'+r.s.note+'</b>':'')+
-        '</div></div></div>';
+        '</div><div class="meta">電話 <input class="ed wide" value="'+esc(telOf(r.s.id))+
+        '" placeholder="03-1234-5678（早まったときの連絡先）" '+
+        'onchange="setTel(\''+r.s.id+'\',this.value)">'+
+        (telOf(r.s.id)?'':' <b class="ng">未登録</b>')+'</div></div></div>';
       ann.push({name:r.s.name,stn:r.stn.s,a:m2t(r.a),b:m2t(r.b),c:m2t(r.c),m:m2t(r.a-n("meet"))});
     }
   });
@@ -1370,12 +1394,12 @@ function compactRows(i){
   const title=fmtD(c.date)+"　"+c.name+"　｜　"+stops.length+"拠点"+
     (first?"　｜　集合 "+m2t(first.a-MT)+"（"+meetName(c,first)+"）":"")+"　｜　終了予定 "+m2t(R.end);
   const rows=[];let walk="",outx="";
-  const add=(cls,a,warn,alt)=>{const t=String(a[0]||"").split(/[-→]/);
-    rows.push({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),warn:!!warn,alt:alt||[]})};
+  const add=(cls,a,warn,alt,sid)=>{const t=String(a[0]||"").split(/[-→]/);
+    rows.push({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),warn:!!warn,alt:alt||[],sid:sid||""})};
   R.rows.forEach(r=>{
     if(r.k==="stop"){
       if(r===first)add("ev",[m2t(r.a-MT),"集合",meetName(c,first),"","",""]);
-      add("stop",[m2t(r.a)+"-"+m2t(r.b),walk||"点検",r.s.name,"","",outx],false);walk="";outx="";
+      add("stop",[m2t(r.a)+"-"+m2t(r.b),walk||"点検",r.s.name,"","",outx],false,null,r.s.id);walk="";outx="";
     }else if(r.k==="pair"){walk="徒歩"+r.w+"分";
     }else if(r.k==="ev"){
       add("ev",[m2t(r.t)+(r.min?"-"+m2t(r.t+r.min):""),"",evLabel(r),"","",""]);
@@ -1510,7 +1534,7 @@ async function doSave(){
 function save(){clearTimeout(saveT);saveT=setTimeout(doSave,400)}
 function applyState(o){
   if(o.courses&&o.courses.length){courses=o.courses;ci=Math.min(o.ci||0,o.courses.length-1)}
-  if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{}};
+  if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{}};
   if(o.rules)Object.keys(o.rules).forEach(k=>{const e=document.getElementById(k);if(e)e.value=o.rules[k]});
   if(o.theme){THEME={...THEME0,...o.theme};applyTheme()}
 }
@@ -1526,7 +1550,7 @@ async function boot(){
 }
 function resetAll(){
   courses=[{name:"1日目 A班",date:"2026-08-26",start:"09:00",items:[]}];ci=0;
-  OV={stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{}};THEME={...THEME0};applyTheme();
+  OV={stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{},spot:{},tel:{}};THEME={...THEME0};applyTheme();
   buildPicker();render();say("最初の状態に戻しました。")}
 function toggleNew(){
   const f=document.getElementById("newform");
@@ -1547,7 +1571,10 @@ function saveNew(){
     stn:sn,note:"新店（手動登録）",
     stns:[{s:sn,ex:document.getElementById("n_ex").value.trim(),
            w:parseInt(document.getElementById("n_w").value)||5,n:0}]}]);
-  ["n_name","n_stn","n_ex","n_w","n_addr"].forEach(k=>document.getElementById(k).value="");
+  const ntel=(document.getElementById("n_tel")||{}).value||"";
+  if(ntel.trim()){OV.tel=OV.tel||{};OV.tel[id]=ntel.trim()}
+  ["n_name","n_stn","n_ex","n_w","n_addr","n_tel"].forEach(k=>{
+    const e=document.getElementById(k);if(e)e.value=""});
   buildPicker();render();say("「"+nm+"」を登録しました。検索から追加できます。");
 }
 function delNew(id){
@@ -1772,7 +1799,7 @@ function expAll(){const b=new Blob([JSON.stringify({courses:courses,OV:OV},null,
 function impAll(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const o=JSON.parse(r.result);
     if(o.courses&&o.courses.length){courses=o.courses;ci=0}
-    if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{}};
+    if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{}};
     buildPicker();render();say("読み込みました。")}catch(err){say("ファイルを読めませんでした。")}};
   r.readAsText(f)}
 
@@ -1819,6 +1846,9 @@ function renderSite(){
     }else{
       b+='<span class="svnm">'+esc(v[3]||v[2])+'</span>';
       if(v[3]&&v[2])b+='<div class="svsub">'+esc(v[2])+'</div>';
+      if(r.sid){const tl=telOf(r.sid);
+        b+=tl?'<div><a class="svtel" href="'+esc(telHref(tl))+'">電話 '+esc(tl)+'</a></div>'
+             :'<div><span class="svtel no">電話番号なし</span></div>';}
     }
     if(v[6])b+='<div class="svexit">'+esc(v[6]).replace(/\n/g,"　／　")+'</div>';
     h+='<div class="svrow '+cls+((k===cur)?" now":"")+'">'+
@@ -1873,7 +1903,7 @@ function mergeRemote(R,quiet){
   courses=L.sort((a,b)=>((nmkey(a)<nmkey(b))?-1:1));
   if(ci>=courses.length)ci=0;
   if(R.OV){const o=R.OV;
-    ["stn","seg","pair","extra","hide","ride"].forEach(k=>{OV[k]={...(o[k]||{}),...(OV[k]||{})}});}
+    ["stn","seg","pair","extra","hide","ride","spot","tel"].forEach(k=>{OV[k]={...(o[k]||{}),...(OV[k]||{})}});}
   lsSet(APKEY,R.updated||"");
   _svScrolled=false;buildPicker();render();
   const n=document.getElementById("newer");if(n)n.className="";
@@ -1983,10 +2013,10 @@ function statusOf(g){
 function pubMaster(){
   if(!needGas())return;
   pubMsg("店舗・区間の一覧を書き出しています…");
-  const stores=[["ID","店名","ブロック","住所","主要駅","出口","徒歩分","他の候補駅","未入力"]];
-  S.forEach(s=>{
+  const stores=[["ID","店名","ブロック","電話","住所","主要駅","出口","徒歩分","他の候補駅","未入力"]];
+  ST().forEach(s=>{
     const L=opts(s),p=L[0]||{};
-    stores.push([s.id,s.name,s.blk||"",s.addr||"",p.s||"",p.ex||"",p.w==null?"":p.w,
+    stores.push([s.id,s.name,s.blk||"",telOf(s.id),s.addr||"",p.s||"",p.ex||"",p.w==null?"":p.w,
       L.slice(1).map(o=>o.s+(o.ex?"／"+o.ex:"")+"（"+o.w+"分）").join(" , "),
       L.filter(o=>!o.ex).map(o=>o.s+"の出口").join(" , ")]);
   });
@@ -2378,6 +2408,74 @@ function bulkHTML(){
     '<div style="margin-top:6px"><button class="btn sm" onclick="applyBulk()">まとめて入れる</button> '+
     '<button class="btn ghost sm" onclick="tgBulk()">閉じる</button></div>';
 }
+
+/* ===== 店舗の電話番号（点検が早まったとき、次の店に電話する） ===== */
+let TELT="";
+function telOf(id){
+  const o=(OV.tel||{})[id];
+  if(o!=null&&String(o).trim())return String(o).trim();
+  const s=st(id);
+  return (s&&s.tel)?String(s.tel):"";
+}
+function setTel(id,v){
+  OV.tel=OV.tel||{};
+  const t=String(v||"").trim();
+  if(t)OV.tel[id]=t; else delete OV.tel[id];
+  save();render();
+}
+function telHref(t){return "tel:"+String(t).replace(/[^\d+]/g,"")}
+function telNorm(s){return String(s||"").replace(/[\s　]/g,"")
+  .replace(/[（(][^）)]*[）)]/g,"").replace(/店$/,"")}
+/* 貼り付けた「店名 電話番号」を店に突き合わせる */
+function planTel(txt){
+  const L=ST(),out=[];
+  String(txt||"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+   .replace(/[−ー―‐]/g,"-").split(/\r?\n/).forEach(line=>{
+    const t=line.replace(/[、,\t]+/g,"\t").trim();
+    if(!t)return;
+    const m=t.match(/(0\d[\d\-\s]{7,}|\+81[\d\-\s]{8,})\s*$/);
+    if(!m){out.push({raw:t,err:"番号が読み取れません：「"+t.slice(0,18)+"」"});return}
+    const tel=m[1].replace(/\s+/g,"").replace(/-$/,"");
+    const nm=t.slice(0,m.index).replace(/\t+$/,"").trim();
+    if(!nm){out.push({raw:t,err:"店名がありません"});return}
+    const k=telNorm(nm);
+    let s=L.find(x=>telNorm(x.name)===k);
+    if(!s){
+      const c=L.filter(x=>telNorm(x.name).indexOf(k)>=0||k.indexOf(telNorm(x.name))>=0);
+      if(c.length===1)s=c[0];
+      else if(c.length>1){out.push({raw:t,err:"店名が複数に当てはまります（"+nm+"）"});return}
+    }
+    out.push(s?{id:s.id,name:s.name,tel:tel,old:telOf(s.id)}
+              :{raw:t,err:"店が見つかりません（"+nm+"）"});
+  });
+  return out;
+}
+function prevTel(){
+  const el=document.getElementById("telv");if(!el)return;
+  if(!TELT.trim()){el.innerHTML="";return}
+  const P=planTel(TELT),ok=P.filter(x=>!x.err),ng=P.filter(x=>x.err);
+  const ch=ok.filter(x=>x.old&&x.old!==x.tel);
+  el.innerHTML='<b>'+ok.length+'店</b>に入れます'+
+    (ch.length?'（うち'+ch.length+'店は<b class="ng">上書き</b>）':'')+
+    (ng.length?'／<b class="ng">'+ng.length+'行は読み取れません</b>':'')+
+    (ok.length?'<br>'+ok.slice(0,8).map(x=>esc(x.name)+' → '+esc(x.tel)+
+      (x.old&&x.old!==x.tel?'<span class="ng">（'+esc(x.old)+'から）</span>':'')).join('　/　')+
+      (ok.length>8?'　ほか'+(ok.length-8)+'店':''):'')+
+    (ng.length?'<br><span class="ng">'+ng.slice(0,5).map(x=>esc(x.err)).join('<br>')+'</span>':'');
+}
+function applyTel(){
+  const P=planTel(TELT).filter(x=>!x.err);
+  if(!P.length){say("入れられる行がありませんでした。店名がリストと合っているか見てください。");return}
+  OV.tel=OV.tel||{};
+  P.forEach(x=>{OV.tel[x.id]=x.tel});
+  TELT="";const t=document.getElementById("telt");if(t)t.value="";
+  save();render();say(P.length+"店の電話番号を入れました");
+}
+function telCount(){
+  const el=document.getElementById("telcnt");if(!el)return;
+  const L=ST(),n=L.filter(s=>telOf(s.id)).length;
+  el.textContent="　"+n+" / "+L.length+" 店に登録済み";
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -2386,6 +2484,7 @@ buildPicker();const BOOTP=boot();
     if(MODE==="site"){try{renderSite()}catch(e){}}
     try{const e=document.getElementById("sug");
       if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
+    try{telCount()}catch(e){}
     try{const e=document.getElementById("bulk");
       if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
   SHOWOLD=!!lsGet("nagi-rb-showold");
