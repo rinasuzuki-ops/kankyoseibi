@@ -303,6 +303,52 @@ body.site .wrap{display:none}
  border:1px solid var(--line);border-radius:4px;resize:vertical;line-height:1.5}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
+
+/* ===== 画面について回る「順番を変える」パネル ===== */
+#sfab{position:fixed;left:12px;bottom:14px;z-index:60;display:none;
+ background:var(--band);color:#fff;border:0;border-radius:24px;padding:12px 18px;
+ font-family:inherit;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(16,42,67,.3);cursor:pointer}
+body:not(.site) #sfab{display:block}
+#sfab.on{background:#B9822B}
+#sortp{position:fixed;left:12px;bottom:66px;z-index:59;display:none;
+ width:330px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #B9C8D8;
+ border-radius:8px;box-shadow:0 6px 24px rgba(16,42,67,.25);overflow:hidden}
+body.sortp:not(.site) #sortp{display:block}
+#sortp .sh{background:var(--band);color:#fff;padding:7px 10px;font-size:13px;font-weight:700;
+ display:flex;align-items:center;gap:8px}
+#sortp .sh .x{background:rgba(255,255,255,.18);border:0;color:#fff;
+ border-radius:4px;font-family:inherit;font-size:12px;padding:4px 9px;cursor:pointer}
+#sortp .sh .f{margin-left:auto;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);
+ color:#fff;border-radius:4px;font-family:inherit;font-size:12px;padding:4px 9px;cursor:pointer}
+#sortp .sh .f.on{background:#B9822B;border-color:#B9822B}
+#sortp .si .nm small{display:block;font-size:11px;font-weight:400;color:var(--sub);
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sortp .si.ev .nm{white-space:normal}
+#sortp .sl{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#sortp .si{display:flex;align-items:center;gap:5px;padding:6px 8px;border-bottom:1px solid #EAEFF4}
+#sortp .si:last-child{border-bottom:0}
+#sortp .si.ev{background:#FFFAEE}
+#sortp .si.hit{background:#E3F1E9}
+#sortp .si .o{flex:0 0 20px;font-size:11px;color:var(--sub);text-align:right}
+#sortp .si .nm{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.35;text-align:left;
+ background:none;border:0;font-family:inherit;color:inherit;padding:2px 0;cursor:pointer;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sortp .si.ev .nm{color:#8A6212;font-weight:700}
+#sortp .si button.b{flex:0 0 auto;width:30px;height:30px;border:1px solid var(--line);
+ background:#F7FAFC;border-radius:5px;font-size:14px;line-height:1;cursor:pointer;padding:0}
+#sortp .si button.b:active{background:#DCE7F0}
+#sortp .si button.b[disabled]{opacity:.3}
+#sortp .sf{padding:6px 9px;font-size:11px;color:var(--sub);background:#F7FAFC;border-top:1px solid #EAEFF4}
+.row.flash{animation:fl 1.4s ease-out}
+@keyframes fl{0%{background:#FFF0C4}60%{background:#FFF8E3}100%{background:transparent}}
+@media(max-width:720px){
+  #sortp{left:10px;right:10px;width:auto;bottom:62px}
+  #sortp .sl{max-height:42vh}
+  #sortp .si{padding:8px}
+  #sortp .si .nm{font-size:14px}
+  #sortp .si button.b{width:36px;height:36px;font-size:15px}
+  #sfab{left:10px;bottom:10px;padding:13px 20px;font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -1153,6 +1199,7 @@ function render(){
     }
   });
   document.getElementById("sched").innerHTML=html;
+  try{tagRows(R)}catch(e){}
   document.getElementById("warn").innerHTML=missing.length?
     '<div class="warn">所要時間データがない区間が '+missing.length+' 件：'+[...new Set(missing)].join("、")+
     '（仮20分で計算中）</div>':'';
@@ -2480,6 +2527,87 @@ function telCount(){
   const L=ST(),n=L.filter(s=>telOf(s.id)).length;
   el.textContent="　"+n+" / "+L.length+" 店に登録済み";
 }
+
+/* ===== 画面について回る「順番を変える」パネル =====
+   運行表を見ながら、戻らずに質問タイムなどを動かせるようにする */
+let SORTP=false,SHIT=-1;
+function tgSortP(){
+  SORTP=!SORTP;
+  document.body.classList.toggle("sortp",SORTP);
+  const f=document.getElementById("sfab");if(f)f.className=SORTP?"on":"";
+  drawSortP();
+}
+let SEVONLY=false;
+function tgSevOnly(){SEVONLY=!SEVONLY;drawSortP()}
+/* そのイベントが どの店とどの店の間にあるか */
+function sortWhere(i){
+  const L=C().items;
+  let a="",b="";
+  for(let k=i-1;k>=0;k--){if(L[k].type==="stop"){const s=st(L[k].id);a=s?s.name:"";break}}
+  for(let k=i+1;k<L.length;k++){if(L[k].type==="stop"){const s=st(L[k].id);b=s?s.name:"";break}}
+  if(a&&b)return a+" → "+b+" の間";
+  if(a)return a+" のあと";
+  if(b)return b+" の前";
+  return "";
+}
+function sortName(it){
+  if(it.type==="stop"){const s=st(it.id);return s?s.name:"（削除された店舗）"}
+  return (it.label||"")+(it.min?"（"+it.min+"分）":"");
+}
+/* 運行表の行に item の番号を振っておく（タップでそこへ飛ぶため） */
+function tagRows(R){
+  const el=document.getElementById("sched");if(!el)return;
+  const ds=[...el.children].filter(x=>x.classList&&x.classList.contains("row"));
+  if(ds.length!==R.rows.length)return;
+  ds.forEach((d,k)=>{const i=R.rows[k].idx;if(i!=null)d.setAttribute("data-i",i)});
+}
+function goItem(i){
+  SHIT=i;drawSortP();
+  const L=document.querySelectorAll('#sched .row[data-i="'+i+'"]');
+  const e=L.length?L[L.length-1]:null;   /* 店の行は最後（手前は徒歩や電車の行） */
+  if(!e)return;
+  const rc=e.getBoundingClientRect();
+  window.scrollTo({top:Math.max(0,window.scrollY+rc.top-window.innerHeight*0.26),behavior:"smooth"});
+  e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");
+}
+/* パネルから動かす。動かした先を追いかけて、運行表もそこへスクロールする */
+function mvP(i,d){
+  const L=C().items,j=i+d;
+  if(j<0||j>=L.length)return;
+  mvI(i,d);SHIT=j;drawSortP();
+  setTimeout(()=>goItem(j),60);
+}
+function drawSortP(){
+  const el=document.getElementById("sortp");if(!el||!SORTP)return;
+  const L=C().items;
+  if(!L.length){el.innerHTML='<div class="sh">順番を変える<button class="x" onclick="tgSortP()">閉じる</button></div>'+
+    '<div class="sf">まだ何も入っていません。</div>';return}
+  const nev=L.filter(x=>x.type!=="stop").length;
+  let s='<div class="sh">順番を変える'+
+    '<button class="f'+(SEVONLY?" on":"")+'" onclick="tgSevOnly()">'+
+    (SEVONLY?"全部出す":"イベントだけ（"+nev+"）")+'</button>'+
+    '<button class="x" onclick="tgSortP()">閉じる</button></div><div class="sl" id="sortl">';
+  let shown=0;
+  L.forEach((it,i)=>{
+    const ev=(it.type!=="stop");
+    if(SEVONLY&&!ev)return;
+    shown++;
+    s+='<div class="si'+(ev?" ev":"")+(i===SHIT?" hit":"")+'" data-si="'+i+'">'+
+      '<span class="o">'+(i+1)+'</span>'+
+      '<button class="nm" onclick="goItem('+i+')" title="運行表のこの場所へ">'+esc(sortName(it))+
+        (ev?'<small>'+esc(sortWhere(i))+'</small>':'')+'</button>'+
+      '<button class="b" onclick="mvP('+i+',-1)"'+(i===0?" disabled":"")+' title="ひとつ前へ">▲</button>'+
+      '<button class="b" onclick="mvP('+i+',1)"'+(i===L.length-1?" disabled":"")+' title="ひとつ後へ">▼</button>'+
+      '</div>';
+  });
+  if(!shown)s+='<div class="si"><span class="nm" style="color:var(--sub)">イベントはまだありません。</span></div>';
+  s+='</div><div class="sf">'+(SEVONLY
+    ?'▲▼を押すと、店をひとつ飛び越して前後に動きます。'
+    :'名前を押すと、運行表のその場所へ移動します。')+'</div>';
+  el.innerHTML=s;
+  if(SHIT>=0){const t=el.querySelector('.si[data-si="'+SHIT+'"]');
+    if(t)t.scrollIntoView({block:"nearest"})}
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -2489,6 +2617,7 @@ buildPicker();const BOOTP=boot();
     try{const e=document.getElementById("sug");
       if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
     try{telCount()}catch(e){}
+    try{drawSortP()}catch(e){}
     try{const e=document.getElementById("bulk");
       if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
   SHOWOLD=!!lsGet("nagi-rb-showold");
@@ -2498,5 +2627,7 @@ buildPicker();const BOOTP=boot();
   Promise.resolve(BOOTP).then(()=>{try{checkPub()}catch(e){}});
 })();
 </script>
+<button id="sfab" onclick="tgSortP()">⇅ 順番を変える</button>
+<div id="sortp"></div>
 </body>
 </html>
