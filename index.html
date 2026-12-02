@@ -195,6 +195,8 @@ body.site .wrap{display:none}
 .svnow{display:inline-block;background:var(--stop);color:#fff;font-size:11px;border-radius:3px;
  padding:1px 8px;margin-bottom:4px}
 .svexit{font-size:13px;color:var(--green);font-weight:700;margin-top:4px}
+.svalt{margin-top:5px;font-size:13px;color:#7A5A00;background:#FFFBEF;border:1px dashed #E8D9A8;
+ border-radius:4px;padding:4px 7px}
 .svfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 
 @media(max-width:720px){
@@ -277,6 +279,20 @@ body.site .wrap{display:none}
 .sgi button{flex:0 0 auto}
 #sug .none{font-size:12px;color:var(--sub)}
 @media(max-width:720px){.sgi{flex-wrap:wrap}.sgi .b{flex:1 1 100%}}
+
+#bulk{display:none;margin-top:10px;border:1px solid #C5D6E6;border-radius:4px;background:#F7FAFC;padding:10px}
+#bulk.on{display:block}
+#bulk h3{margin:0 0 6px;font-size:13px;color:var(--band)}
+#bulk h3 span{font-weight:400;color:var(--sub);font-size:11px;margin-left:6px}
+#bulk textarea{width:100%;min-height:120px;font-family:inherit;font-size:13px;padding:7px;
+ border:1px solid var(--line);border-radius:4px;resize:vertical;line-height:1.5}
+.bkr{display:flex;gap:8px;align-items:flex-start;background:#fff;border:1px solid var(--line);
+ border-radius:4px;padding:7px 9px;margin:5px 0;font-size:12px}
+.bkr .n{flex:0 0 20px;color:var(--sub)}
+.bkr.no{background:#FDF0EE;border-color:#E2B4AC}
+.bkr.alt{background:#FFF8E7;border-color:#E8D9A8}
+.alts{color:var(--amber);font-weight:700}
+@media(max-width:720px){#bulk textarea{font-size:16px}.bkr{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -403,8 +419,10 @@ body.site .wrap{display:none}
         <button class="btn ghost sm" onclick="addEv3('quiz')">質問①②③ まとめて</button>
         <button class="btn ghost sm" onclick="addEv('jan')">シェアじゃんけん</button>
         <button class="btn sm" onclick="tgSug()">置き場所を提案させる</button>
+        <button class="btn sm" onclick="tgBulk()">乗換結果をまとめて貼り付け</button>
       </div>
       <div id="sug"></div>
+      <div id="bulk"></div>
     </div>
     <div class="card">
       <h2>5. 保存</h2>
@@ -884,7 +902,7 @@ function calc(c){
           t=arr2;
         }
         out.push({k:"train",a:prev,b:s,ai:prevIdx,bi:idx,idx:idx,sa:P.a,sb:P.b,
-          hops:segs,atStn:atStn,arr:t,mode:it.mode,via:via});
+          hops:segs,atStn:atStn,arr:t,mode:it.mode,via:via,alt:(it.alt||[])});
         cur=t+P.b.w;
       }
       flush();out.push(isW?{k:"wrap",idx:idx,stn:P.b,place:s.name,min:WM,a:cur,b:cur+WM}
@@ -1074,6 +1092,11 @@ function render(){
           '</td></tr>'+
           '<tr><td class="k">乗車位置</td><td>'+posHTML(g)+
           '　<span class="meta">'+status+'</span>'+
+          ((k===0&&(IT(r.idx).alt||[]).length)?
+            '<div class="meta" style="margin-top:3px;color:#7A5A00">代替便 '+
+            (IT(r.idx).alt||[]).map((a,ai)=>esc(a)+
+              ' <button class="mini" onclick="delAlt('+r.idx+','+ai+')">消す</button>').join('　')+
+            '</div>':'')+
           ' <button class="mini'+(g.crowd?' onmode':'')+'" title="混む区間は質問タイムの提案から外れます" '+
           'onclick="setCrowd(\''+g.key+'\','+(g.crowd?'false':'true')+')">'+
           (g.crowd?'混む（質問に使わない）':'混む')+'</button>'+
@@ -1347,8 +1370,8 @@ function compactRows(i){
   const title=fmtD(c.date)+"　"+c.name+"　｜　"+stops.length+"拠点"+
     (first?"　｜　集合 "+m2t(first.a-MT)+"（"+meetName(c,first)+"）":"")+"　｜　終了予定 "+m2t(R.end);
   const rows=[];let walk="",outx="";
-  const add=(cls,a,warn)=>{const t=String(a[0]||"").split(/[-→]/);
-    rows.push({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),warn:!!warn})};
+  const add=(cls,a,warn,alt)=>{const t=String(a[0]||"").split(/[-→]/);
+    rows.push({cls:cls,c:[t[0]||"",t[1]||""].concat(a.slice(1)).map(x=>x==null?"":String(x)),warn:!!warn,alt:alt||[]})};
   R.rows.forEach(r=>{
     if(r.k==="stop"){
       if(r===first)add("ev",[m2t(r.a-MT),"集合",meetName(c,first),"","",""]);
@@ -1370,7 +1393,8 @@ function compactRows(i){
         if(k===0)io.push("入 "+(r.sa.ex||"—")+"（"+r.sa.w+"分）");
         if(k===N-1)outx="出 "+(r.sb.ex||"—")+"（"+r.sb.w+"分）";
         add("train",[m2t(x.dep)+"→"+m2t(x.arr),k===0?"電車":"乗換"+x.tw+"分",
-          x.from+" → "+x.to,[g.line,g.track].filter(v=>v).join(" "),ps||"要確認",io.join("\n")],!ps);
+          x.from+" → "+x.to,[g.line,g.track].filter(v=>v).join(" "),ps||"要確認",io.join("\n")],
+          !ps,(k===0?(r.alt||[]):[]));
       });
     }
   });
@@ -1790,6 +1814,8 @@ function renderSite(){
       if(v[4])b+='<div class="svsub">'+esc(v[4])+'</div>';
       const ps=v[5]||"要確認";
       b+='<div class="svpos'+(ps==="要確認"?" ng":"")+'">'+esc(ps)+'</div>';
+      if(r.alt&&r.alt.length)
+        b+='<div class="svalt">早まったら／遅れたら　'+r.alt.map(a=>esc(a)).join('　・　')+'</div>';
     }else{
       b+='<span class="svnm">'+esc(v[3]||v[2])+'</span>';
       if(v[3]&&v[2])b+='<div class="svsub">'+esc(v[2])+'</div>';
@@ -2243,6 +2269,115 @@ function putEv(t,idx){
   L.splice(pos,0,{type:t,min:EVL[t].m,label:lb});
   render();say("「"+lb+"」を入れました。位置は▲▼で動かせます。");
 }
+
+/* ===== 乗換結果をまとめて貼り付けて、全区間の時刻を一気に入れる ===== */
+let BULKON=false,BTXT="";
+function delAlt(i,k){const it=IT(i);if(!it.alt)return;it.alt.splice(k,1);save();render()}
+function tgBulk(){BULKON=!BULKON;render();
+  if(BULKON){const e=document.getElementById("bulk");if(e)e.scrollIntoView({block:"nearest"})}}
+function nstn(s){return String(s||"").replace(/\s/g,"").replace(/駅$/,"")}
+/* 貼り付けたテキストを、検索結果のかたまりごとに切り分ける */
+function splitBlocks(txt){
+  const L=String(txt||"").split(/\r?\n/),out=[];let cur=[];
+  const isHead=t=>/\d{1,2}:\d{2}/.test(t)&&/[→~〜]/.test(t)&&/着/.test(t);
+  L.forEach(l=>{
+    const t=l.trim();
+    if(!t){if(cur.length){out.push(cur);cur=[]}return}
+    if(isHead(t)&&cur.length){out.push(cur);cur=[]}
+    cur.push(t);
+  });
+  if(cur.length)out.push(cur);
+  return out.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
+}
+/* かたまりを、いまのコースのどの区間に当てはめるか決める */
+function planBulk(txt){
+  const R=calc(C());
+  const legs=R.rows.filter(x=>x.k==="train").map(x=>({idx:x.idx,
+    a:nstn(x.sa.s),b:nstn(x.sb.s),hops:x.hops.length,
+    label:[x.sa.s].concat(x.via,[x.sb.s]).join("→")}));
+  const used={};
+  return splitBlocks(txt).map((blk,i)=>{
+    const o=parseRoute(blk);
+    const a=nstn(o.stns[0]||""),b=nstn(o.stns[o.stns.length-1]||"");
+    const leg=legs.find(L=>L.a===a&&L.b===b);
+    const n=o.rails.length||1;
+    let T=o.times.slice();
+    if(T.length>2*n)T=T.slice(T.length-2*n);
+    const pair=(T.length===n+1)?(k=>[T[k],T[k+1]]):(k=>[T[2*k],T[2*k+1]]);
+    const rows=[];
+    for(let k=0;k<n;k++){const pr=pair(k);
+      let ln=o.rails[k]||"",dest="";
+      const md=ln.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
+      if(md){ln=md[1].trim();dest=md[2].trim()}
+      rows.push({from:o.stns[k]||"",to:o.stns[k+1]||"",dep:pr[0]||"",arr:pr[1]||"",
+        line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" ")});
+    }
+    const first=rows[0]?rows[0].dep:"";
+    let kind="main";
+    if(leg){ if(used[leg.idx]) kind="alt"; else used[leg.idx]=first; }
+    return {no:i+1,a:a,b:b,leg:leg||null,rows:rows,kind:kind,
+      dep:first,arr:rows.length?rows[rows.length-1].arr:"",
+      ok:!!leg&&rows.every(r=>r.dep&&r.arr)};
+  });
+}
+function prevBulk(){
+  const el=document.getElementById("bkv");if(!el)return;
+  if(!BTXT.trim()){el.innerHTML="";return}
+  const P=planBulk(BTXT);
+  if(!P.length){el.innerHTML='<div class="bkr no">読み取れませんでした。検索結果をもう少し広く選んで貼ってください。</div>';return}
+  let n=0,na=0;
+  el.innerHTML=P.map(x=>{
+    const cls=x.leg?(x.kind==="alt"?"bkr alt":(x.ok?"bkr":"bkr no")):"bkr no";
+    if(x.leg&&x.ok){if(x.kind==="alt")na++;else n++}
+    const body=x.leg
+      ? (x.kind==="alt"
+         ? '<b class="alts">代替便</b> '+esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着'
+         : esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着　'+
+           x.rows.length+'区間'+(x.ok?'':'<b class="ng"> 時刻が欠けています</b>'))
+      : '<b class="ng">当てはまる区間がありません</b>　'+esc(x.a||"？")+' → '+esc(x.b||"？");
+    return '<div class="'+cls+'"><div class="n">'+x.no+'</div><div>'+body+'</div></div>';
+  }).join("")+
+  '<div style="margin-top:6px"><b>'+n+'区間</b>に時刻を入れます'+
+   (na?'（うち<b class="alts">'+na+'件は代替便</b>として記録）':'')+'</div>';
+}
+function applyBulk(){
+  const P=planBulk(BTXT).filter(x=>x.leg&&x.ok);
+  if(!P.length){say("当てはまる区間がありませんでした");return}
+  let n=0,na=0;
+  P.forEach(x=>{
+    const it=IT(x.leg.idx);
+    if(x.kind==="alt"){                        /* 1本前／1本後として控えておく */
+      it.alt=it.alt||[];
+      const tag=x.dep+"→"+x.arr;
+      if(it.alt.indexOf(tag)<0)it.alt.push(tag);
+      it.alt.sort();na++;return;
+    }
+    if(x.rows.length!==x.leg.hops){
+      it.via=x.rows.slice(0,-1).map(r=>r.to).filter(Boolean);
+    }
+    it.hdep=[];it.harr=[];it.htw=it.htw||[];it.mode="train";
+    x.rows.forEach((r,k)=>{it.hdep[k]=r.dep||null;it.harr[k]=r.arr||null});
+    const stns=[x.leg.a].concat(it.via||[],[x.leg.b]);
+    x.rows.forEach((r,k)=>{
+      const A=stns[k],B=stns[k+1];if(!A||!B)return;
+      const key=A+">"+B;OV.seg[key]=OV.seg[key]||{};
+      if(r.line)OV.seg[key].line=r.line;
+      if(r.track)OV.seg[key].track=r.track;
+    });
+    n++;
+  });
+  BTXT="";BULKON=false;save();render();
+  say(n+"区間の時刻を入れました"+(na?"（代替便 "+na+"件も記録）":""));
+}
+function bulkHTML(){
+  if(!BULKON)return "";
+  return '<h3>乗換結果をまとめて貼り付け<span>Yahoo!乗換などの検索結果を、何区間ぶんでも続けて貼ってください</span></h3>'+
+    '<textarea id="bkt" placeholder="検索結果をそのまま貼り付け。区間ごとに1行あけるか、続けて貼ってもかまいません。&#10;同じ区間を2つ貼ると、2つ目は「1本前／1本後」として記録します。" '+
+    'oninput="BTXT=this.value;prevBulk()">'+esc(BTXT)+'</textarea>'+
+    '<div id="bkv"></div>'+
+    '<div style="margin-top:6px"><button class="btn sm" onclick="applyBulk()">まとめて入れる</button> '+
+    '<button class="btn ghost sm" onclick="tgBulk()">閉じる</button></div>';
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -2250,7 +2385,9 @@ buildPicker();const BOOTP=boot();
   render=function(){_r.apply(this,arguments);
     if(MODE==="site"){try{renderSite()}catch(e){}}
     try{const e=document.getElementById("sug");
-      if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}};
+      if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
+    try{const e=document.getElementById("bulk");
+      if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
   SHOWOLD=!!lsGet("nagi-rb-showold");
   let m=null;try{m=localStorage.getItem("nagi-rb-mode")}catch(e){}
   if(!m)m=(window.innerWidth<=720)?"site":"edit";
