@@ -304,6 +304,24 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+.stale{background:#FDF0EE;border:1px solid #E2B4AC;border-radius:4px;padding:6px 8px;
+ margin:0 0 6px;font-size:12px;color:#8C3A2C;line-height:1.7}
+#relink{display:none}
+#relink.on{display:block;margin:10px 0;border:1px solid #C5D6E6;border-radius:5px;
+ background:#F7FAFC;padding:9px 10px}
+#relink.on.bad{border-color:#E2B4AC;background:#FDF4F2}
+#relink b{font-size:13px}
+.rl{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
+ border-radius:4px;padding:6px 8px;margin-bottom:4px;font-size:12px}
+.rl.bad{border-color:#E2B4AC}
+.rl .t{flex:0 0 auto;font-weight:700;color:var(--sub)}
+.rl .s{flex:1 1 auto;min-width:0;font-weight:700}
+.rl .s small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+.rl.bad .s small{color:#8C3A2C}
+.rl a{flex:0 0 auto;background:#fff;border:1px solid var(--band);color:var(--band);
+ border-radius:4px;padding:5px 10px;text-decoration:none;font-size:12px}
+@media(max-width:720px){.rl{flex-wrap:wrap}.rl .s{flex:1 1 100%}.rl a{padding:8px 14px;font-size:13px}}
+
 /* ===== 画面について回る「順番を変える」パネル ===== */
 #sfab{position:fixed;left:12px;bottom:14px;z-index:60;display:none;
  background:var(--band);color:#fff;border:0;border-radius:24px;padding:12px 18px;
@@ -547,6 +565,7 @@ body.sortp:not(.site) #sortp{display:block}
       <div class="pad" style="padding-bottom:6px">
         <button class="btn ghost sm" onclick="toggleLinks()">全区間の確認リンクを一覧表示</button>
       </div>
+      <div id="relink"></div>
       <div id="links"></div><div id="warn"></div>
       <div id="sched"><div class="empty">左から店舗を追加してください。</div></div>
     </div>
@@ -668,11 +687,12 @@ function setHop(i,k,f,x){
   if(f==="tw"){it.htw=it.htw||[];it.htw[k]=parseInt(x)||0;render();return}
   const v=normT(x);
   if(x&&String(x).trim()&&!v){say("時刻を読み取れません。9:17 のように入力してください。");render();return}
+  it.hfor=null;
   if(f==="dep"){it.hdep=it.hdep||[];it.hdep[k]=v}
   else{it.harr=it.harr||[];it.harr[k]=v}
   render();
 }
-function clearHop(i){const it=IT(i);it.hdep=[];it.harr=[];it.htw=[];render();
+function clearHop(i){const it=IT(i);it.hdep=[];it.harr=[];it.htw=[];it.hfor=null;render();
   say("この区間の時刻を自動計算に戻しました")}
 function setLegT(i,f,x){
   const v=normT(x);
@@ -955,7 +975,14 @@ function calc(c){
         cur+=P.a.w;const atStn=cur;
         const via=(it.via||[]).filter(x=>x);
         const hops=[P.a.s].concat(via,[P.b.s]);
-        const HD=it.hdep||[],HA=it.harr||[],HW=it.htw||[];
+        let HD=it.hdep||[],HA=it.harr||[],HW=it.htw||[];
+        /* 固定した時刻が、いまの区間のものかどうか */
+        const chain=hops.join(">");
+        const anyFixed=HD.some(x=>x)||HA.some(x=>x);
+        let stale="";
+        if(!anyFixed){ if(it.hfor)it.hfor=null; }
+        else if(!it.hfor){ it.hfor=chain; }
+        else if(it.hfor!==chain){ stale=it.hfor; HD=[];HA=[];HW=[]; }
         let t=atStn;const segs=[];
         for(let k=0;k<hops.length-1;k++){
           const g2=(k===0&&!via.length)?P.g:rawLeg(hops[k],hops[k+1]);
@@ -969,7 +996,7 @@ function calc(c){
           t=arr2;
         }
         out.push({k:"train",a:prev,b:s,ai:prevIdx,bi:idx,idx:idx,sa:P.a,sb:P.b,
-          hops:segs,atStn:atStn,arr:t,mode:it.mode,via:via,alt:(it.alt||[])});
+          hops:segs,atStn:atStn,arr:t,mode:it.mode,via:via,alt:(it.alt||[]),stale:stale});
         cur=t+P.b.w;
       }
       flush();out.push(isW?{k:"wrap",idx:idx,stn:P.b,place:s.name,min:WM,a:cur,b:cur+WM}
@@ -1118,6 +1145,10 @@ function render(){
         '<input class="ed viaadd" placeholder="＋乗換駅" value="" onchange="addVia('+r.idx+',this.value)">'+
         '<button class="mini" onclick="clearHop('+r.idx+')">時刻を自動に</button>'+
         '<button class="mini'+(PASTE.has(r.idx)?' onmode':'')+'" onclick="tgPaste('+r.idx+')">乗換結果を貼り付け</button></div>'+
+        (r.stale?'<div class="stale">並べ替えで区間が変わりました（前は '+esc(r.stale.replace(/>/g,"→"))+
+          '）。いまの時刻は自動計算です。'+
+          chk(yahoo(C(),r.sa.s,r.sb.s,r.hops[0].at),'この区間を調べる')+
+          ' <button class="mini" onclick="tgPaste('+r.idx+')">結果を貼り付け</button></div>':'')+
         '<table class="lgt">'+
         '<tr><td class="k">店 → 駅</td><td>'+selHTML(r.a,r.sa.s,r.ai,"dep")+
           '　徒歩 <input class="ed" value="'+r.sa.w+'" onchange="setStn(\''+r.a.id+'\',\''+esc(r.sa.s)+
@@ -1203,6 +1234,7 @@ function render(){
   document.getElementById("warn").innerHTML=missing.length?
     '<div class="warn">所要時間データがない区間が '+missing.length+' 件：'+[...new Set(missing)].join("、")+
     '（仮20分で計算中）</div>':'';
+  try{reLinks(R)}catch(e){}
   document.getElementById("links").innerHTML=links.map(l=>
     '<a href="'+yahoo(C(),l.a,l.b,l.dep)+'" target="_blank" rel="noopener">'+m2t(l.dep)+'　'+
     l.a+' → '+l.b+'（Yahoo!乗換）</a>').join("");
@@ -1341,6 +1373,8 @@ function audit(ci2){
       if(!r.stn.ex)add("err",r.s.name,"出口が未入力（"+r.stn.s+"駅）");
       if(r.stn.n===0)add("warn",r.s.name,"徒歩"+r.stn.w+"分は推定値（実績なし）");
     }else if(r.k==="train"){
+      if(r.stale)add("err",r.sa.s+"→"+r.sb.s,
+        "並べ替えで区間が変わりました（前は "+r.stale.replace(/>/g,"→")+"）。時刻を調べ直してください");
       r.hops.forEach(x=>{
         const g=x.g,t=x.from+"→"+x.to;
         if(g.none)add("err",t,"この区間のデータがありません");
@@ -2196,7 +2230,7 @@ function applyPaste(idx){
   if(p.rows.length!==p.hops){                       /* 乗換駅を合わせる */
     it.via=p.via.slice();
   }
-  it.hdep=[];it.harr=[];it.htw=it.htw||[];
+  it.hdep=[];it.harr=[];it.htw=it.htw||[];it.hfor=null;
   p.rows.forEach((x,k)=>{it.hdep[k]=x.dep||null;it.harr[k]=x.arr||null});
   it.mode="train";
   /* 路線・番線は、読み取れたものだけ入れる */
@@ -2432,7 +2466,7 @@ function applyBulk(){
     if(x.rows.length!==x.leg.hops){
       it.via=x.rows.slice(0,-1).map(r=>r.to).filter(Boolean);
     }
-    it.hdep=[];it.harr=[];it.htw=it.htw||[];it.mode="train";
+    it.hdep=[];it.harr=[];it.htw=it.htw||[];it.hfor=null;it.mode="train";
     x.rows.forEach((r,k)=>{it.hdep[k]=r.dep||null;it.harr[k]=r.arr||null});
     const stns=[x.leg.a].concat(it.via||[],[x.leg.b]);
     x.rows.forEach((r,k)=>{
@@ -2607,6 +2641,37 @@ function drawSortP(){
   el.innerHTML=s;
   if(SHIT>=0){const t=el.querySelector('.si[data-si="'+SHIT+'"]');
     if(t)t.scrollIntoView({block:"nearest"})}
+}
+
+/* ===== 並べ替えでずれた区間だけ、順番に調べ直すための一覧 ===== */
+function reList(R){
+  const out=[];
+  R.rows.forEach(r=>{
+    if(r.k!=="train")return;
+    if(r.stale){out.push({r:r,why:"並べ替えで区間が変わりました",was:r.stale.replace(/>/g,"→")});return}
+    /* 所要時間のデータが無い区間も、調べないと当てにならない */
+    if(r.hops.some(x=>x.g.none))out.push({r:r,why:"この区間のデータがありません（仮の時間で計算中）",was:""});
+  });
+  return out;
+}
+function reLinks(R){
+  const el=document.getElementById("relink");if(!el)return;
+  const L=reList(R),st2=L.filter(x=>x.was);
+  if(!L.length){el.className="";el.innerHTML="";return}
+  el.className="on"+(st2.length?" bad":"");
+  el.innerHTML='<b>調べ直したい区間　'+L.length+'件'+
+    (st2.length?'<span class="ng">（うち '+st2.length+' 件は並べ替えでずれています）</span>':'')+'</b>'+
+    '<p class="hint" style="margin:3px 0 6px">上から順にリンクを開いて検索し、結果をまとめてコピーして'+
+    '「乗換結果をまとめて貼り付け」に貼ると、一度に入ります。</p>'+
+    L.map(x=>'<div class="rl'+(x.was?" bad":"")+'">'+
+      '<span class="t">'+esc(m2t(x.r.hops[0].at))+'</span>'+
+      '<span class="s">'+esc([x.r.sa.s].concat(x.r.via,[x.r.sb.s]).join(" → "))+
+      '<small>'+esc(x.why)+(x.was?'（前は '+esc(x.was)+'）':'')+'</small></span>'+
+      '<a href="'+yahoo(C(),x.r.sa.s,x.r.sb.s,x.r.hops[0].at)+'" target="_blank" rel="noopener">調べる</a>'+
+      '</div>').join("")+
+    '<div style="margin-top:6px"><button class="btn sm" onclick="if(!BULKON)tgBulk();'+
+    'setTimeout(()=>{const e=document.getElementById(\'bkt\');if(e){e.scrollIntoView({block:\'center\'});e.focus()}},80)">'+
+    'まとめて貼り付けを開く</button></div>';
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
