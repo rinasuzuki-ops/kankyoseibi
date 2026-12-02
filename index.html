@@ -319,14 +319,8 @@ body.site .wrap{display:none}
 #phpend span{font-size:11px;color:var(--sub);flex:1 1 120px}
 
 /* 現場で記録する */
-.fdb{display:none;margin-top:7px;background:#fff;border:1px solid #C3D2E0;color:var(--band);
+.fdb{margin-top:7px;background:#fff;border:1px solid #C3D2E0;color:var(--band);
  border-radius:5px;padding:7px 13px;font-family:inherit;font-size:13px;cursor:pointer}
-body.rec .fdb{display:inline-block}
-.recsw{display:flex;align-items:center;gap:8px;margin:0 0 10px}
-.recsw button{background:#fff;border:1px solid #C3D2E0;color:var(--band);border-radius:20px;
- padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.recsw button.on{background:#B9822B;border-color:#B9822B;color:#fff}
-.recsw span{font-size:11px;color:var(--sub);line-height:1.5}
 .fdb.on{background:#B9822B;border-color:#B9822B;color:#fff}
 .fdby{margin-left:8px;font-size:11px;color:var(--sub)}
 .fdform{margin-top:8px;background:#F7FAFC;border:1px solid #B9C8D8;border-radius:6px;padding:10px}
@@ -1931,7 +1925,6 @@ function setMode(m,byUser){
   MODE=(m==="site")?"site":"edit";
   if(byUser&&MODE==="edit"){try{localStorage.setItem("nagi-rb-editor","1")}catch(e){}}
   document.body.classList.toggle("site",MODE==="site");
-  document.body.classList.toggle("rec",RECM);
   try{localStorage.setItem("nagi-rb-mode",MODE)}catch(e){}
   const a=document.getElementById("mb_site"),b=document.getElementById("mb_edit");
   if(a)a.classList.toggle("on",MODE==="site");
@@ -1954,10 +1947,7 @@ function renderSite(){
   let h='<div class="svhead">'+esc((p[0]||"").trim())+
     '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>'+
     '<div id="phpend"></div>'+
-    '<div class="recsw"><button class="'+(RECM?"on":"")+'" onclick="tgRec()">'+
-    (RECM?"✎ 記録できます":"✎ 記録ボタンを出す")+'</button>'+
-    '<span>'+(RECM?"ちがっていたら、その場で直してください。全員に届きます。"
-                 :"号車・ドア・出口がちがったら、その場で直せます。")+'</span></div>';
+    '';
   rows.forEach((r,k)=>{
     const v=r.c,cls=(r.cls==="train")?"train":((r.cls==="ev")?"ev":"stop");
     let b=(k===cur)?'<span class="svnow">いま</span>':"";
@@ -2731,12 +2721,7 @@ function reLinks(R){
 
 /* ===== 現場でその場に記録する（誰でも・スマホで） =====
    気づいた人がその場で直す。直した内容は全員の保存先へ送られる */
-const RECKEY="nagi-rb-rec";
-let FOPEN="",RECM=(lsGet(RECKEY)!=="0");   /* ふだんオン。切った人は切ったまま */
-function tgRec(){RECM=!RECM;if(!RECM)FOPEN="";
-  lsSet(RECKEY,RECM?"1":"0");
-  document.body.classList.toggle("rec",RECM);renderSite();
-  say(RECM?"記録できるようにしました。":"記録ボタンを隠しました。上の「✎」でいつでも戻せます。")}
+let FOPEN="";
 function tgField(k){FOPEN=(FOPEN===k)?"":k;renderSite();
   setTimeout(()=>{const e=document.getElementById("fdform");
     if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},80)}
