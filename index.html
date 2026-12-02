@@ -19,6 +19,9 @@ header p{margin:3px 0 0;font-size:12px;color:#A9C3DC}
  cursor:pointer;font-size:12px;font-family:inherit}
 .tab.on{background:var(--paper);color:var(--band);font-weight:700}
 .tab.add{background:transparent;border:1px dashed #5B7FA3;color:#A9C3DC}
+.tab.past{background:#1F3F60;color:#7E9AB5}
+.tab.past.on{background:var(--paper);color:var(--band)}
+.tab.past.tg{background:transparent;border:1px dashed #5B7FA3;color:#A9C3DC;font-weight:400}
 .wrap{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px;align-items:start}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:4px;margin-bottom:14px}
@@ -678,12 +681,31 @@ function rm(i){C().items.splice(i,1);render()}
 
 function tabs(){
   const el=document.getElementById("tabs");el.innerHTML="";
-  courses.forEach((c,i)=>{const b=document.createElement("button");
-    b.className="tab"+(i===ci?" on":"");
+  /* 終わったコースはしまっておく（消さずに隠すだけ） */
+  const old=[],now=[];
+  courses.forEach((c,i)=>{(isOld(c)?old:now).push(i)});
+  const showAll=SHOWOLD||!now.length;
+  const list=showAll?courses.map((c,i)=>i):now;
+  if(list.indexOf(ci)<0&&list.length)ci=list[0];
+  list.forEach(i=>{const c=courses[i],b=document.createElement("button");
+    b.className="tab"+(i===ci?" on":"")+(isOld(c)?" past":"");
     b.textContent=c.name+"（"+c.items.filter(x=>x.type==="stop").length+"）";
     b.onclick=()=>{ci=i;render()};el.appendChild(b)});
+  if(old.length){const t=document.createElement("button");
+    t.className="tab past tg";
+    t.textContent=showAll?("終わった分 "+old.length+"件を隠す"):("終わった分 "+old.length+"件を見る");
+    t.onclick=()=>{SHOWOLD=!SHOWOLD;lsSet("nagi-rb-showold",SHOWOLD?"1":"");render()};
+    el.appendChild(t)}
   const a=document.createElement("button");a.className="tab add";a.textContent="＋ コースを追加";
   a.onclick=addC;el.appendChild(a);
+}
+/* 45日より前に終わったコースは「終わった分」としてしまう */
+var SHOWOLD=false;
+function isOld(c){
+  if(!c||!c.date)return false;
+  const d=new Date(c.date+"T00:00:00");
+  if(isNaN(d.getTime()))return false;
+  return (Date.now()-d.getTime())>45*86400000;
 }
 function addC(){courses.push({name:"新しいコース",date:C().date,start:"09:00",items:[]});ci=courses.length-1;render()}
 let delArm=false;
@@ -2063,6 +2085,7 @@ buildPicker();const BOOTP=boot();
 (function(){
   const _r=render;
   render=function(){_r.apply(this,arguments);if(MODE==="site"){try{renderSite()}catch(e){}}};
+  SHOWOLD=!!lsGet("nagi-rb-showold");
   let m=null;try{m=localStorage.getItem("nagi-rb-mode")}catch(e){}
   if(!m)m=(window.innerWidth<=720)?"site":"edit";
   setMode(m);
