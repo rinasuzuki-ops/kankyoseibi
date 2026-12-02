@@ -1917,6 +1917,7 @@ function setMode(m,byUser){
   MODE=(m==="site")?"site":"edit";
   if(byUser&&MODE==="edit"){try{localStorage.setItem("nagi-rb-editor","1")}catch(e){}}
   document.body.classList.toggle("site",MODE==="site");
+  document.body.classList.toggle("rec",RECM);
   try{localStorage.setItem("nagi-rb-mode",MODE)}catch(e){}
   const a=document.getElementById("mb_site"),b=document.getElementById("mb_edit");
   if(a)a.classList.toggle("on",MODE==="site");
@@ -1939,8 +1940,8 @@ function renderSite(){
   let h='<div class="svhead">'+esc((p[0]||"").trim())+
     '<span>'+esc(p.slice(1).join("｜").trim())+'</span></div>'+
     '<div class="recsw"><button class="'+(RECM?"on":"")+'" onclick="tgRec()">'+
-    (RECM?"記録モード：オン":"✎ 気づいたことを記録")+'</button>'+
-    '<span>'+(RECM?"各カードの「ちがった・記録する」から直せます。直した内容は全員に届きます。"
+    (RECM?"✎ 記録できます":"✎ 記録ボタンを出す")+'</button>'+
+    '<span>'+(RECM?"ちがっていたら、その場で直してください。全員に届きます。"
                  :"号車・ドア・出口がちがったら、その場で直せます。")+'</span></div>';
   rows.forEach((r,k)=>{
     const v=r.c,cls=(r.cls==="train")?"train":((r.cls==="ev")?"ev":"stop");
@@ -2714,10 +2715,12 @@ function reLinks(R){
 
 /* ===== 現場でその場に記録する（誰でも・スマホで） =====
    気づいた人がその場で直す。直した内容は全員の保存先へ送られる */
-let FOPEN="",RECM=false;
+const RECKEY="nagi-rb-rec";
+let FOPEN="",RECM=(lsGet(RECKEY)!=="0");   /* ふだんオン。切った人は切ったまま */
 function tgRec(){RECM=!RECM;if(!RECM)FOPEN="";
+  lsSet(RECKEY,RECM?"1":"0");
   document.body.classList.toggle("rec",RECM);renderSite();
-  say(RECM?"記録モードにしました。気づいたところを直してください。":"記録モードを終わりました。")}
+  say(RECM?"記録できるようにしました。":"記録ボタンを隠しました。上の「✎」でいつでも戻せます。")}
 function tgField(k){FOPEN=(FOPEN===k)?"":k;renderSite();
   setTimeout(()=>{const e=document.getElementById("fdform");
     if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},80)}
