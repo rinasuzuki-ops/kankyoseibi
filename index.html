@@ -810,14 +810,14 @@ function calc(c){
   const INSP=n("insp"),BUF=n("buf"),SAME=n("same"),CL=n("close");
   const out=[];let prev=null,prevIdx=-1,pend=[];
   const flush=()=>{pend.forEach(p=>{
-    out.push({k:"ev",idx:p.idx,t:cur,min:p.it.min||0,label:p.it.label,type:p.it.type,ph:"arrive"});
+    out.push({k:"ev",idx:p.idx,t:cur,min:p.it.min||0,label:p.it.label,type:p.it.type,ph:"arrive",place:p.it.place||""});
     cur+=(p.it.min||0)});pend=[]};
   const WS=wrapStore(c);
   const ITEMS=WS?c.items.concat([Object.assign({type:"stop",id:"__WRAP__"},c.wleg||{})]):c.items;
   ITEMS.forEach((it,idx)=>{
     if(it.type!=="stop"){
       if(it.ph==="arrive"){pend.push({it:it,idx:idx});return}
-      out.push({k:"ev",idx:idx,t:cur,min:it.min||0,label:it.label,type:it.type,ph:it.ph});
+      out.push({k:"ev",idx:idx,t:cur,min:it.min||0,label:it.label,type:it.type,ph:it.ph,place:it.place||""});
       cur+=(it.min||0);return}
     const s=(it.id==="__WRAP__")?WS:st(it.id);
     if(!s)return;
@@ -943,7 +943,13 @@ function render(){
         '<button class="mini'+(r.ph==="arrive"?' onmode':'')+'" onclick="setPh('+r.idx+',\'arrive\')">到着後（点検直前）</button>'+
         '</span>'+
         (r.type==="quiz"?'　<span class="meta">※車内で実施</span>':
-         '　<span class="meta">再集合 '+m2t(r.t+r.min)+'</span>')+'</div></div></div>';
+         '　<span class="meta">再集合 '+m2t(r.t+r.min)+'</span>')+
+        (r.type!=="quiz"?'<div class="meta" style="margin-top:4px">場所 '+
+          '<input class="ed wide" value="'+esc(r.place||"")+
+          '" placeholder="例：セブン-イレブン 池袋駅西口公園店" '+
+          'onchange="setEv('+r.idx+',\'place\',this.value)">'+
+          (r.place?chk(gmap("",r.place,"walking"),'地図'):'')+'</div>':'')+
+        '</div></div></div>';
     }else if(r.k==="wmove"){
       html+='<div class="row"><div class="t num">'+m2t(r.t)+'</div><div class="rail"></div><div class="body">'+
         '<div class="walk">振り返り会場へ移動　'+r.min+'分</div></div></div>';
@@ -1296,7 +1302,8 @@ function guard(only){
 let GUARD=false;
 /* ===== コンパクト運行表（PDF・Excel共通） ===== */
 function evLabel(r){const l=r.label||"";
-  return l+(r.min?"（"+r.min+"分）":(/車内/.test(l)?"":"（車内）"))}
+  return l+(r.min?"（"+r.min+"分）":(/車内/.test(l)?"":"（車内）"))+
+    (r.place?"　＠"+r.place:"")}
 function shortPos(g){
   const P=posOf(g).filter(p=>(p.car||p.door));
   if(!P.length)return "";
@@ -1684,7 +1691,7 @@ function csvRough(only){
   (only==null?courses:[courses[only]]).forEach(c=>{const R=calc(c);let k=0;
     R.rows.forEach(r=>{
       if(r.k==="stop"){k++;rows.push([c.name,c.date,k,m2t(r.a-n("meet"))+"集合／"+m2t(r.a)+"〜"+m2t(r.b),"点検",r.s.name,r.stn.s])}
-      else if(r.k==="ev"){rows.push([c.name,c.date,"",m2t(r.t)+(r.min?"〜"+m2t(r.t+r.min):""),r.label,r.min?r.min+"分":"車内",""])}
+      else if(r.k==="ev"){rows.push([c.name,c.date,"",m2t(r.t)+(r.min?"〜"+m2t(r.t+r.min):""),r.label,r.min?r.min+"分":"車内",r.place||""])}
       else if(r.k==="wrap"){rows.push([c.name,c.date,"",m2t(r.a)+"〜"+m2t(r.b),"振り返り",r.place,r.stn?r.stn.s:""])}
       else if(r.k==="wmove"){rows.push([c.name,c.date,"",m2t(r.t),"移動","振り返り会場へ",""])}
       else if(r.k==="train"){r.hops.forEach((x,k)=>rows.push([c.name,c.date,"",
