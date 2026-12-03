@@ -479,6 +479,7 @@ body.sortp:not(.site) #sortp{display:block}
         <div><label>点検日</label><input id="cdate" type="date" onchange="setC('date',this.value)"></div>
         <div><label>開始時刻</label><input id="cstart" onchange="setC('start',this.value)"></div>
         <div style="flex-basis:100%">
+          <p class="hint" id="clog" style="margin:0 0 6px"></p>
           <button class="btn ghost sm" id="archbtn" onclick="archC()">□ このコースをしまう</button>
           <button class="btn ghost sm" onclick="dupC()">⧉ このコースをコピーする</button>
           <button class="btn ghost sm" onclick="tgSwap()">↔ ほかのコースと日付・名前を入れ替える</button>
@@ -1183,6 +1184,14 @@ function render(){
   document.getElementById("cwwalk").value=(C().wwalk!=null?C().wwalk:5);
   document.getElementById("cwaddr").value=C().waddr||"";
   const db=document.getElementById("delbtn");
+  {const lg=document.getElementById("clog");
+   if(lg){try{
+     const r=remRow(cuid(C()));
+     const un=(DIRTY&&DIRTY.has(cuid(C())));
+     lg.innerHTML=un?'<span style="color:#B9822B">送信待ち…</span>'
+       :(r?('共有の保存先：'+esc(hhmm(r.updated))+' '+esc(san(r.by||""))+' が更新'):
+           (gasURL()?'共有の保存先にはまだありません':''));
+   }catch(e){lg.textContent=""}}}
   {const ab=document.getElementById("archbtn");
    if(ab)ab.textContent=C().arch?"□ しまってある（戻す）":"□ このコースをしまう";}
   {const rb=document.getElementById("rstbtn");
@@ -1777,7 +1786,7 @@ async function doSave(){
     saveMsg("自動保存済み　<span style=\"color:#1F7A5C\">"+stnow()+"</span>");return}catch(e){}}
   saveMsg("<span style=\"color:#C0392B\">この画面では自動保存できません。</span>作業後に「バックアップを書き出す」を押してください。");
 }
-function save(){clearTimeout(saveT);saveT=setTimeout(doSave,400)}
+function save(){clearTimeout(saveT);saveT=setTimeout(doSave,400);try{autoPush()}catch(e){}}
 function applyState(o){
   if(o.courses&&o.courses.length){courses=o.courses;ci=Math.min(o.ci||0,o.courses.length-1)}
   if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{},round:o.OV.round||{}};
@@ -2158,12 +2167,15 @@ function mergeRemote(R,quiet){
   if(!R)return;
   const fresh=!HADLOCAL;
   let L=fresh?[]:courses.slice();L.forEach(cuid);
+  let kept=0;
   (R.courses||[]).forEach(x=>{
     if(!x||!x.data)return;
+    if(!fresh&&DIRTY.has(x.id)){kept++;return}   /* まだ送れていない手元の変更を守る */
     const d=x.data;d.uid=x.id;
     L=L.filter(c=>c.uid!==x.id&&nmkey(c)!==nmkey(d));
     L.push(d);
   });
+  if(kept)say(kept+"コースは、この端末の変更のほうが新しいのでそのままにしました");
   courses=L.sort((a,b)=>((nmkey(a)<nmkey(b))?-1:1));
   if(ci>=courses.length)ci=0;
   try{pickToday()}catch(e){}
@@ -2315,6 +2327,7 @@ function expLatest(){
 function stampNow(){const d=new Date(),z=n=>String(n).padStart(2,"0");
   return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())}
 function checkPub(){
+  try{dirtyLoad()}catch(e){}
   const w=document.getElementById("pubwho"),u=document.getElementById("puburl");
   if(w)w.value=who();
   if(u)u.value=lsGet(GASKEY);
@@ -3316,7 +3329,6 @@ function archC(){
   save();render();
   say(c.arch?("「"+c.name+"」をしまいました。タブの「終わった分を見る」から戻せます")
             :("「"+c.name+"」を戻しました"));
-  if(gasURL())pubSave();
 }
 function dupC(){
   const src=C();
@@ -3324,7 +3336,60 @@ function dupC(){
   delete d.uid;d.name=(src.name||"コース")+" のコピー";
   cuid(d);courses.splice(ci+1,0,d);ci=ci+1;_svScrolled=false;
   save();render();say("「"+src.name+"」をコピーしました。名前と日付を変えてください");
-  if(gasURL())pubSave();
+}
+
+/* ===== 直したら、そのまま共有の保存先にも送る =====
+   手元だけに保存されていると、あとから共有データを取り込んだときに
+   古い内容で上書きされてしまう。それを防ぐ */
+const DIRTYKEY="nagi-rb-dirty";
+let DIRTY=new Set(),pushT=null,pushing=false;
+function dirtyLoad(){try{DIRTY=new Set(JSON.parse(lsGet(DIRTYKEY)||"[]"))}catch(e){DIRTY=new Set()}}
+function dirtySave(){try{lsSet(DIRTYKEY,JSON.stringify([...DIRTY]))}catch(e){}}
+function markDirty(c){if(!c)return;DIRTY.add(cuid(c));dirtySave()}
+function autoPush(){
+  if(!gasURL())return;
+  try{markDirty(C())}catch(e){}
+  clearTimeout(pushT);
+  pushT=setTimeout(()=>{try{pushDirty()}catch(e){}},1800);
+}
+function remRow(id){return ((REMOTE&&REMOTE.courses)||[]).find(x=>x.id===id)||null}
+function remSet(id,updated,c){
+  if(!REMOTE)REMOTE={courses:[],OV:null,updated:updated};
+  REMOTE.courses=REMOTE.courses||[];
+  const k=REMOTE.courses.findIndex(x=>x.id===id);
+  if(k>=0){REMOTE.courses[k].updated=updated;REMOTE.courses[k].data=c}
+  else REMOTE.courses.push({id:id,name:c.name,date:c.date,updated:updated,by:who(),data:c});
+}
+/* まだ送れていないコースを順に送る */
+function pushDirty(){
+  if(pushing||!gasURL())return;
+  const ids=[...DIRTY];
+  if(!ids.length){post_({action:"saveOV",OV:OV,by:who()}).catch(()=>{});return}
+  pushing=true;
+  const step=(k)=>{
+    if(k>=ids.length){
+      pushing=false;dirtySave();
+      post_({action:"saveOV",OV:OV,by:who()}).catch(()=>{});
+      pubMsg("共有の保存先に送りました　"+stnow());
+      return;
+    }
+    const id=ids[k],c=courses.find(x=>x.uid===id);
+    if(!c){DIRTY.delete(id);return step(k+1)}
+    const r=remRow(id);
+    post_({action:"saveCourse",id:id,course:c,base:r?r.updated:"",by:who()}).then(o=>{
+      if(o&&o.ok){DIRTY.delete(id);remSet(id,o.updated,c);return step(k+1)}
+      if(o&&o.conflict){
+        return post_({action:"saveCourse",id:id,course:c,base:o.updated,by:who()}).then(o2=>{
+          if(o2&&o2.ok){DIRTY.delete(id);remSet(id,o2.updated,c);
+            pubMsg("「"+c.name+"」を上書きしました（直前は "+san(o.by||"ほかの人")+"）")}
+          step(k+1);
+        }).catch(()=>{pushing=false;dirtySave()});
+      }
+      pushing=false;dirtySave();
+      pubMsg("共有の保存先に送れませんでした。電波のよい所で開き直してください。");
+    }).catch(()=>{pushing=false;dirtySave()});
+  };
+  step(0);
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
