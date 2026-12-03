@@ -2365,6 +2365,26 @@ function pclean(s){
 /* Yahoo!乗換の画面を広めにコピーしても読めるよう、要らない行を落とす */
 const YNG=/^(乗換案内|運行情報|駅情報|時刻表|情報対応履歴|路線図|路線情報|マイページ|広告|次の\d+件|到着時刻順|乗換回数順|料金の安い順|ルート保存|定期券|ルート共有|印刷する|検索|条件変更|もっと見る)/;
 const NGL=/乗換\s*[:：]|分\s*[（(]乗車|円|運賃|IC優先|定期|乗車券|料金|距離|件中|表示しています|出発|到着時刻|^#|km$|^\d+駅$|ダイヤ|徒歩|^\d+本前|^\d+本後/;
+/* ページを丸ごと貼られても大丈夫なように、
+   最初の「HH:MM 発 ◯◯」から最後の「HH:MM 着 ◯◯」までだけを見る。
+   上のメニューや横の広告はここで落ちる */
+function routeLines(t){
+  const L=String(t).split(/\r?\n/).map(x=>x.trim()).filter(x=>x);
+  const one=s=>((s.match(/\d{1,2}:\d{2}/g)||[]).length===1);
+  let a=-1,b=-1;
+  L.forEach((s,i)=>{
+    if(!one(s)||NGL.test(s)||YNG.test(s))return;   /* 検索条件の「08:37出発」などは数えない */
+    if(a<0&&/発/.test(s))a=i;
+    if(/着/.test(s))b=i;
+  });
+  if(a<0){L.forEach((s,i)=>{if(one(s)&&!NGL.test(s)&&!YNG.test(s)&&a<0)a=i})}
+  if(a<0)return L;
+  if(b<0||b<a){
+    /* 「着」が無い書き方のときは、最後に時刻が出てくる行まで */
+    L.forEach((s,i)=>{if(i>a&&one(s))b=i});
+  }
+  return (b>a)?L.slice(a,b+1):L.slice(a);
+}
 function parseRoute(txt){
   let t=String(txt||"").replace(/　/g," ")
     .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
@@ -2376,7 +2396,7 @@ function parseRoute(txt){
     if(cur.indexOf(v)>=0)return;
     o.tracks[i]=cur?(cur+" "+v):v;
   };
-  t.split(/\r?\n/).map(x=>x.trim()).filter(x=>x).forEach(s=>{
+  routeLines(t).forEach(s=>{
     if(YNG.test(s))return;                                  /* 画面の飾り */
     const tk=s.match(/(\d{1,2}):(\d{2})/g)||[];
     const bn=s.match(/(\d+)\s*番線/);
@@ -2649,7 +2669,14 @@ function splitBlocks(txt){
     if(!b.filter(t=>!isHead(t)).length&&i+1<out.length){out[i+1]=b.concat(out[i+1]);continue}
     mg.push(b);
   }
-  return mg.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
+  /* 駅の発着行が入っていないかたまり（ページの上のメニューや広告）は捨てる */
+  const real=b=>b.some(s=>{
+    if(NGL.test(s)||YNG.test(s))return false;
+    return ((s.match(/\d{1,2}:\d{2}/g)||[]).length===1)&&/[発着]/.test(s);
+  });
+  const mg2=mg.filter(real);
+  const use=mg2.length?mg2:mg;
+  return use.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
 }
 /* かたまりを、いまのコースのどの区間に当てはめるか決める */
 function planBulk(txt){
