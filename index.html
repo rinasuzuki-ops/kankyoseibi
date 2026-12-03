@@ -32,6 +32,7 @@ header p{margin:3px 0 0;font-size:12px;color:#A9C3DC}
  border-radius:3px;padding:3px 7px}
 .tgbs{display:flex;gap:4px;flex-wrap:wrap}
 .tgrp.nowg .tgnm{border-color:#D8A33C}
+.tab small{display:block;font-size:11px;font-weight:400;opacity:.85;margin-top:1px}
 .tab.today{box-shadow:inset 0 -3px 0 #D8A33C}
 .tab.today.on{box-shadow:inset 0 -3px 0 #D8A33C}
 @media(max-width:720px){.tgnm{font-size:12px;width:76px}.tab{font-size:13px;padding:9px 13px}}
@@ -942,9 +943,11 @@ function tabs(){
       ' onchange="setRound(\''+g.key+'\',this.value)" title="例：2026年11月分">'+
       '<span class="tgd">'+esc(roundLabel(g))+'　'+g.idx.length+'コース</span></div>'+
       '<div class="tgbs">'+g.idx.map(i=>{const c=courses[i];
+        const rt=routeTag(c);
         return '<button class="tab'+(i===ci?" on":"")+(isOld(c)?" past":"")+
           ((c.date===td)?" today":"")+'" onclick="ci='+i+';_svScrolled=false;render()">'+
-          esc(c.name)+'（'+c.items.filter(x=>x.type==="stop").length+'）</button>'}).join("")+
+          esc(c.name)+'（'+c.items.filter(x=>x.type==="stop").length+'）'+
+          (rt?'<small>'+esc(rt)+'</small>':'')+'</button>'}).join("")+
       '</div></div>';
   });
   s+='<div class="tgrp"><div class="tgbs">';
@@ -1636,11 +1639,24 @@ function shortPos(g){
     return s});
   return out.join(" / ")+(P.length>2?"（他"+(P.length-2)+"）":"");
 }
+/* このコースが どこ発 どこ着 か（駅名で） */
+function routeTag(c){
+  try{
+    const R=calc(c),S2=R.rows.filter(r=>r.k==="stop");
+    if(!S2.length)return "";
+    const a=(S2[0].stn&&S2[0].stn.s)||"",z=(S2[S2.length-1].stn&&S2[S2.length-1].stn.s)||"";
+    if(!a&&!z)return "";
+    const w=R.rows.find(r=>r.k==="wrap");
+    const end=(w&&w.stn&&w.stn.s)?w.stn.s:z;
+    return a+"→"+end;
+  }catch(e){return ""}
+}
 function compactRows(i){
   const c=courses[i],R=calc(c),MT=n("meet");
   const stops=R.rows.filter(r=>r.k==="stop");
   const first=stops[0];
-  const title=fmtD(c.date)+"　"+c.name+"　｜　"+stops.length+"拠点"+
+  const rt=routeTag(c);
+  const title=fmtD(c.date)+"　"+c.name+(rt?"（"+rt+"）":"")+"　｜　"+stops.length+"拠点"+
     (first?"　｜　集合 "+m2t(first.a-MT)+"（"+meetName(c,first)+"）":"")+"　｜　終了予定 "+m2t(R.end);
   const rows=[];let walk="",outx="",pfrom="",pname="";
   const add=(cls,a,warn,alt,sid,xt)=>{const t=String(a[0]||"").split(/[-→]/);
