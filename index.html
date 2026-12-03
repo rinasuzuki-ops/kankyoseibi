@@ -479,6 +479,7 @@ body.sortp:not(.site) #sortp{display:block}
         <div><label>点検日</label><input id="cdate" type="date" onchange="setC('date',this.value)"></div>
         <div><label>開始時刻</label><input id="cstart" onchange="setC('start',this.value)"></div>
         <div style="flex-basis:100%">
+          <button class="btn ghost sm" id="archbtn" onclick="archC()">□ このコースをしまう</button>
           <button class="btn ghost sm" onclick="dupC()">⧉ このコースをコピーする</button>
           <button class="btn ghost sm" onclick="tgSwap()">↔ ほかのコースと日付・名前を入れ替える</button>
           <div id="swapbox"></div></div>
@@ -965,7 +966,9 @@ function pickToday(){
 /* 45日より前に終わったコースは「終わった分」としてしまう */
 var SHOWOLD=false;
 function isOld(c){
-  if(!c||!c.date)return false;
+  if(!c)return false;
+  if(c.arch)return true;              /* 手でしまったコース */
+  if(!c.date)return false;
   const d=new Date(c.date+"T00:00:00");
   if(isNaN(d.getTime()))return false;
   return (Date.now()-d.getTime())>45*86400000;
@@ -1180,6 +1183,8 @@ function render(){
   document.getElementById("cwwalk").value=(C().wwalk!=null?C().wwalk:5);
   document.getElementById("cwaddr").value=C().waddr||"";
   const db=document.getElementById("delbtn");
+  {const ab=document.getElementById("archbtn");
+   if(ab)ab.textContent=C().arch?"□ しまってある（戻す）":"□ このコースをしまう";}
   {const rb=document.getElementById("rstbtn");
    if(rb){const fc=fixedCount(C());
      rb.textContent=rstArm?"もう一度押すと時刻が消えます":
@@ -3304,6 +3309,15 @@ function makeRound(){
   if(gasURL())pubSaveAll();
 }
 /* 1コースだけ複製したいとき */
+/* タブから隠す（消さない）。「終わった分を見る」で戻せる */
+function archC(){
+  const c=C();
+  c.arch=!c.arch;
+  save();render();
+  say(c.arch?("「"+c.name+"」をしまいました。タブの「終わった分を見る」から戻せます")
+            :("「"+c.name+"」を戻しました"));
+  if(gasURL())pubSave();
+}
 function dupC(){
   const src=C();
   const d=JSON.parse(JSON.stringify(src));
