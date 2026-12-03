@@ -324,9 +324,12 @@ body.site .wrap{display:none}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
 #distbox{display:none}
-#distbox.on{display:block;margin:8px 0 0;border:1px solid #E8D9A8;background:#FFF8E7;
- border-radius:5px;padding:9px 10px}
-#distbox>b{font-size:13px;color:#8A6212}
+#distbox.on{display:block;margin:10px 16px 0;border:1px solid #E8D9A8;background:#FFF8E7;
+ border-radius:6px;padding:10px 12px}
+.dshd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dshd b{font-size:14px;color:#8A6212;flex:1 1 100%}
+#distbox .dsr{margin-top:5px}
+@media(max-width:720px){#distbox.on{margin:10px 10px 0}.dshd .btn{flex:1 1 auto}}
 .dsr{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
  border-radius:4px;padding:7px 9px;margin-bottom:4px;font-size:12px}
 .dsr>div{flex:1 1 auto;min-width:0}
@@ -445,6 +448,7 @@ body.sortp:not(.site) #sortp{display:block}
 </div>
 <div id="msg"></div>
 <div id="newer"></div>
+<div id="distbox"></div>
 <div id="siteview"></div>
 
 <div class="wrap">
@@ -584,7 +588,6 @@ body.sortp:not(.site) #sortp{display:block}
         <button class="btn ghost sm" onclick="document.getElementById('imp').click()">読み込む</button>
         <button class="btn ghost sm" onclick="resetAll()">最初からやり直す</button>
         <p class="hint" id="ovcount"></p>
-        <div id="distbox"></div>
 <div class="pubbox">
 <p><b>全員で共有する保存先</b>（Googleスプレッドシート）</p>
 <label class="hint" style="display:block;margin:0 0 3px">あなたの名前（誰が更新したか記録します）</label>
@@ -2026,6 +2029,7 @@ function setMode(m,byUser){
   MODE=(m==="site")?"site":"edit";
   if(byUser&&MODE==="edit"){try{localStorage.setItem("nagi-rb-editor","1")}catch(e){}}
   document.body.classList.toggle("site",MODE==="site");
+  try{distBox()}catch(e){}
   try{localStorage.setItem("nagi-rb-mode",MODE)}catch(e){}
   const a=document.getElementById("mb_site"),b=document.getElementById("mb_edit");
   if(a)a.classList.toggle("on",MODE==="site");
@@ -3096,7 +3100,7 @@ function distDiffs(){
 }
 function distWhat(x){
   const d=x.def,c=x.cur;
-  if(!c)return "このコースは端末にありません（追加されます）";
+  if(!c)return "新しいコースです（追加されます）";
   const w=[];
   if(c.name!==d.name)w.push("名前 "+esc(c.name)+" → "+esc(d.name));
   if(c.date!==d.date)w.push("日付 "+esc(c.date)+" → "+esc(d.date));
@@ -3108,19 +3112,23 @@ function distWhat(x){
   if(!w.length)w.push("時刻など中身がちがいます");
   return w.join("　／　");
 }
+let DSOPEN=false;
+function tgDist(){DSOPEN=!DSOPEN;distBox()}
 function distBox(){
   const el=document.getElementById("distbox");if(!el)return;
   let D=[];try{D=distDiffs()}catch(e){D=[]}
-  if(!D.length){el.className="";el.innerHTML="";return}
+  if(!D.length||MODE==="site"){el.className="";el.innerHTML="";return}
   el.className="on";
-  el.innerHTML='<b>このページの配布データと違うコースが '+D.length+'件あります</b>'+
-    '<p class="hint" style="margin:3px 0 6px">端末に保存した内容が優先されるので、'+
-    'ページを更新しただけでは届きません。入れ替えたいものだけ押してください。</p>'+
-    D.map((x,k)=>'<div class="dsr"><div><b>'+esc(x.def.name)+'</b>（'+esc(x.def.date||"")+'）'+
-      '<small>'+distWhat(x)+'</small></div>'+
-      '<button class="btn sm" onclick="distTake('+k+')">入れ替える</button></div>').join("")+
-    (D.length>1?'<div style="margin-top:6px"><button class="btn sm" onclick="distTakeAll()">'+
-      D.length+'件ぜんぶ入れ替える</button></div>':'');
+  el.innerHTML=
+    '<div class="dshd"><b>直したコースが '+D.length+'件あります</b>'+
+      '<button class="btn sm" onclick="distTakeAll()">ぜんぶ反映する</button>'+
+      '<button class="btn ghost sm" onclick="tgDist()">'+(DSOPEN?"とじる":"どこが変わる？")+'</button>'+
+    '</div>'+
+    (DSOPEN
+      ? D.map((x,k)=>'<div class="dsr"><div><b>'+esc(x.def.name)+'</b>'+
+          '<small>'+distWhat(x)+'</small></div>'+
+          '<button class="btn sm" onclick="distTake('+k+')">これだけ反映</button></div>').join("")
+      : '');
 }
 function distApply(x){
   const d=JSON.parse(JSON.stringify(x.def));
