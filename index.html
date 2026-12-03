@@ -305,6 +305,8 @@ body.site .wrap{display:none}
 .bkr .n{flex:0 0 20px;color:var(--sub)}
 .bkr.no{background:#FDF0EE;border-color:#E2B4AC}
 .bkr.alt{background:#FFF8E7;border-color:#E8D9A8}
+.bknx{background:#fff;border:1px solid #B9C8D8;border-radius:5px;padding:8px 10px;
+ margin-bottom:7px;font-size:13px;line-height:1.8}
 .alts{color:var(--amber);font-weight:700}
 @media(max-width:720px){#bulk textarea{font-size:16px}.bkr{flex-wrap:wrap}}
 
@@ -599,7 +601,7 @@ body.sortp:not(.site) #sortp{display:block}
         <button class="btn ghost sm" onclick="addEv3('quiz')">質問①②③ まとめて</button>
         <button class="btn ghost sm" onclick="addEv('jan')">シェアじゃんけん</button>
         <button class="btn sm" onclick="tgSug()">置き場所を提案させる</button>
-        <button class="btn sm" onclick="tgBulk()">乗換結果をまとめて貼り付け</button>
+        <button class="btn sm" onclick="tgBulk()">乗換結果を貼り付け</button>
         <button class="btn ghost sm" id="rstbtn" onclick="resetTimes()">時刻をぜんぶ自動に戻す</button>
       </div>
       <div id="sug"></div>
@@ -2708,9 +2710,9 @@ function splitBlocks(txt){
     const s=L[i];
     if(/着/.test(s))return "a";
     if(/発/.test(s))return "d";
-    const nx=L[i+1];
-    if(nx==="着")return "a";
-    if(nx==="発")return "d";
+    const nx=String(L[i+1]||"");
+    if(/^着/.test(nx))return "a";
+    if(/^発/.test(nx))return "d";
     return "";
   };
   const cut=new Set();
@@ -2814,16 +2816,29 @@ function applyBulk(){
     });
     n++;
   });
-  BTXT="";BULKON=false;save();render();
-  say(n+"区間の時刻を入れました"+(na?"（代替便 "+na+"件も記録）":""));
+  BTXT="";save();render();
+  let bad=0;try{calc(C()).rows.forEach(r=>{if(r.k==="train")
+    r.hops.forEach(x=>{if(x.wait<0)bad++})})}catch(e){}
+  let left=0;try{left=reList(calc(C())).length}catch(e){}
+  if(!left)BULKON=false;
+  render();
+  if(BULKON)setTimeout(()=>{const e=document.getElementById("bulk");
+    if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},80);
+  say(n+"区間を入れました"+(na?"（代替便 "+na+"件）":"")+
+    (bad?"　／　"+bad+"区間が間に合わなくなりました":"")+
+    (left?"　／　のこり"+left+"区間":"　／　この コースは全部そろいました"));
 }
 function bulkHTML(){
   if(!BULKON)return "";
-  return '<h3>乗換結果をまとめて貼り付け<span>Yahoo!乗換などの検索結果を、何区間ぶんでも続けて貼ってください</span></h3>'+
-    '<textarea id="bkt" placeholder="検索結果をそのまま貼り付け。区間ごとに1行あけるか、続けて貼ってもかまいません。&#10;同じ区間を2つ貼ると、2つ目は「1本前／1本後」として記録します。" '+
+  const NX=(()=>{try{const L=reList(calc(C()));return L.length?L[0]:null}catch(e){return null}})();
+  return '<h3>乗換結果を貼り付け<span>1区間ずつ入れてください</span></h3>'+
+    (NX?'<div class="bknx">次に入れる区間　<b>'+esc([NX.r.sa.s].concat(NX.r.via,[NX.r.sb.s]).join(" → "))+
+       '</b>　'+esc(m2t(NX.r.hops[0].at))+'ごろ'+
+       chk(yahoo(C(),NX.r.sa.s,NX.r.sb.s,NX.r.hops[0].at),"この区間を調べる")+'</div>':'')+
+    '<textarea id="bkt" placeholder="Yahoo!乗換の検索結果を、画面ごとコピーして貼り付け。&#10;同じ区間をもう1つ貼ると、2つ目は「1本前／1本後」として記録します。" '+
     'oninput="BTXT=this.value;prevBulk()">'+esc(BTXT)+'</textarea>'+
     '<div id="bkv"></div>'+
-    '<div style="margin-top:6px"><button class="btn sm" onclick="applyBulk()">まとめて入れる</button> '+
+    '<div style="margin-top:6px"><button class="btn sm" onclick="applyBulk()">この区間を入れる</button> '+
     '<button class="btn ghost sm" onclick="tgBulk()">閉じる</button></div>';
 }
 
@@ -3024,8 +3039,9 @@ function reLinks(R){
   el.className="on"+(st2.length?" bad":"");
   el.innerHTML='<b>調べ直したい区間　'+L.length+'件'+
     (st2.length?'<span class="ng">（うち '+st2.length+' 件は並べ替えでずれています）</span>':'')+'</b>'+
-    '<p class="hint" style="margin:3px 0 6px">上から順にリンクを開いて検索し、結果をまとめてコピーして'+
-    '「乗換結果をまとめて貼り付け」に貼ると、一度に入ります。</p>'+
+    '<p class="hint" style="margin:3px 0 6px"><b>上から順にひとつずつ</b>入れてください。'+
+    '前の区間が決まると次の区間の出発時刻が変わるので、まとめて調べると'+
+    'あとの区間がずれます。1区間入れるたびに、次の「調べる」が正しい時刻で開きます。</p>'+
     L.map(x=>'<div class="rl'+(x.was?" bad":"")+'">'+
       '<span class="t">'+esc(m2t(x.r.hops[0].at))+'</span>'+
       '<span class="s">'+esc([x.r.sa.s].concat(x.r.via,[x.r.sb.s]).join(" → "))+
@@ -3034,7 +3050,7 @@ function reLinks(R){
       '</div>').join("")+
     '<div style="margin-top:6px"><button class="btn sm" onclick="if(!BULKON)tgBulk();'+
     'setTimeout(()=>{const e=document.getElementById(\'bkt\');if(e){e.scrollIntoView({block:\'center\'});e.focus()}},80)">'+
-    'まとめて貼り付けを開く</button></div>';
+    '貼り付け欄を開く</button></div>';
 }
 
 /* ===== 現場でその場に記録する（誰でも・スマホで） =====
