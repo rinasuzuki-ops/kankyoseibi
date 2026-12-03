@@ -323,6 +323,11 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+#swapbox{display:none}
+#swapbox.on{display:block;margin-top:7px;background:#F7FAFC;border:1px solid #C5D6E6;
+ border-radius:5px;padding:9px 10px}
+.swb{display:block;width:100%;text-align:left;margin-bottom:5px;line-height:1.35}
+.swb small{display:block;font-weight:400;font-size:11px;opacity:.85}
 #distbox{display:none}
 #distbox.on{display:block;margin:10px 16px 0;border:1px solid #E8D9A8;background:#FFF8E7;
  border-radius:6px;padding:10px 12px}
@@ -459,6 +464,8 @@ body.sortp:not(.site) #sortp{display:block}
         <div><label>コース名（日程・班）</label><input class="w" id="cname" onchange="setC('name',this.value)"></div>
         <div><label>点検日</label><input id="cdate" type="date" onchange="setC('date',this.value)"></div>
         <div><label>開始時刻</label><input id="cstart" onchange="setC('start',this.value)"></div>
+        <div style="flex-basis:100%"><button class="btn ghost sm" onclick="tgSwap()">↔ ほかのコースと日付・名前を入れ替える</button>
+          <div id="swapbox"></div></div>
       </div>
       <div class="pad ctl" style="padding-top:0;border-top:1px dotted #E3E8ED">
         <div><label>集合場所</label>
@@ -3150,6 +3157,40 @@ function distTakeAll(){
   say(D.length+"件を配布データに入れ替えました");
   if(gasURL())pubSaveAll();
 }
+
+/* ===== コース同士で「日付と名前」を入れ替える =====
+   1日目と2日目を入れ替えたい、AとBを入れ替えたい、というときに使う。
+   中身（店の順番・時刻）はそのまま。ラベルだけが移る */
+let SWAPON=false;
+function tgSwap(){SWAPON=!SWAPON;render();
+  if(SWAPON){const e=document.getElementById("swapbox");if(e)e.scrollIntoView({block:"nearest"})}}
+function swapBox(){
+  const el=document.getElementById("swapbox");if(!el)return;
+  if(!SWAPON){el.className="";el.innerHTML="";return}
+  const me=C();
+  const L=courses.map((c,i)=>({c:c,i:i})).filter(x=>x.c!==me);
+  el.className="on";
+  el.innerHTML='<p class="hint" style="margin:0 0 5px">'+
+    '<b>'+esc(me.name)+'（'+esc(me.date||"日付なし")+'）</b> と入れ替える相手を選んでください。'+
+    '中身（店の順番・時刻）はそのままで、日付と名前だけが入れ替わります。</p>'+
+    (L.length?L.map(x=>'<button class="btn sm swb" onclick="doSwap('+x.i+')">'+
+      esc(x.c.name)+'<small>'+esc(x.c.date||"日付なし")+'</small></button>').join("")
+     :'<span class="hint">ほかにコースがありません。</span>')+
+    '<div style="margin-top:6px"><button class="btn ghost sm" onclick="tgSwap()">やめる</button></div>';
+}
+function doSwap(j){
+  const a=C(),b=courses[j];
+  if(!b||a===b)return;
+  const an=a.name,ad=a.date;
+  a.name=b.name;a.date=b.date;
+  b.name=an;b.date=ad;
+  SWAPON=false;save();
+  /* 入れ替えたあとも、いま見ていたコースを追いかける */
+  ci=courses.indexOf(a);
+  render();
+  say("「"+a.name+"（"+(a.date||"")+"）」と「"+b.name+"（"+(b.date||"")+"）」を入れ替えました");
+  if(gasURL())pubSaveAll();
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -3160,6 +3201,7 @@ buildPicker();const BOOTP=boot();
       if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
     try{telCount()}catch(e){}
     try{distBox()}catch(e){}
+    try{swapBox()}catch(e){}
     try{drawSortP()}catch(e){}
     try{const e=document.getElementById("bulk");
       if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
