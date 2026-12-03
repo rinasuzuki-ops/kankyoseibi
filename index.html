@@ -2357,79 +2357,105 @@ function p2(x){return String(x).padStart(2,"0")}
 function pclean(s){
   return String(s||"")
     .replace(/[〔［\[(（][^〕］\])）]*[〕］\])）]/g,"")      /* [発] などの囲み */
-    .replace(/時刻表|地図|出口案内|構内図|周辺地図|の運行情報/g,"")
+    .replace(/時刻表|地図|出口案内|出口|構内図|周辺地図|の運行情報/g,"")
     .replace(/[｜|│↓▼・]+/g," ")
-    .replace(/^[\s>＞]+|[\s>＞]+$/g,"")
+    .replace(/^[\s>＞*＊-]+|[\s>＞]+$/g,"")
     .replace(/駅$/,"").trim();
 }
-/* Yahoo!乗換の画面を広めにコピーしても読めるよう、要らない行を落とす */
-const YNG=/^(乗換案内|運行情報|駅情報|時刻表|情報対応履歴|路線図|路線情報|マイページ|広告|次の\d+件|到着時刻順|乗換回数順|料金の安い順|ルート保存|定期券|ルート共有|印刷する|検索|条件変更|もっと見る)/;
-const NGL=/乗換\s*[:：]|分\s*[（(]乗車|円|運賃|IC優先|定期|乗車券|料金|距離|件中|表示しています|出発|到着時刻|^#|km$|^\d+駅$|ダイヤ|徒歩|^\d+本前|^\d+本後/;
+/* コピーの形をそろえる。Markdownのリンクや箇条書きの印を外す */
+function tidyPaste(t){
+  return String(t||"")
+    .replace(/\r/g,"")
+    .replace(/　/g," ")
+    .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/[：]/g,":")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g,"$1")        /* [高座渋谷](URL) → 高座渋谷 */
+    .replace(/https?:\/\/\S+/g,"")                 /* 裸のURL */
+    .split("\n").map(x=>x.replace(/^[\s*＊・･\-–—]+/,"").trim()).filter(x=>x).join("\n");
+}
+const YNG=/^(乗換案内|運行情報|駅情報|時刻表|情報対応履歴|路線図|路線情報|マイページ|広告|次の\d+件|到着時刻順|乗換回数順|料金の安い順|ルート保存|定期券|ルート共有|印刷する|検索|条件変更|もっと見る|地図|出口)$/;
+const NGL=/乗換\s*[:：]|分\s*[（(]乗車|円$|運賃|IC優先|定期|乗車券|料金|距離|件中|表示しています|出発|到着時刻|乗車位置|^#|km$|^\d+駅$|ダイヤ|徒歩|^\d+本前|^\d+本後/;
+/* 行き先を路線名から切り離す（「小田急江ノ島線相模大野行」→ 小田急江ノ島線 ／ 相模大野行） */
+function splitDest(nm){
+  let s=String(nm||"").replace(/当駅始発/g,"").trim();
+  const TYPE=/^(快速急行|通勤急行|通勤快速|区間急行|区間快速|各駅停車|直行|急行|特急|快速|準急|普通|特快|中央特快|青梅特快)$/;
+  const m=s.match(/^(.*線.*?)([^\s線行]{2,8}行(?:き)?)$/);
+  if(m&&!TYPE.test(m[2]))return [m[1].trim(),m[2].trim()];
+  const m2=s.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
+  if(m2)return [m2[1].trim(),m2[2].trim()];
+  return [s,""];
+}
 /* ページを丸ごと貼られても大丈夫なように、
-   最初の「HH:MM 発 ◯◯」から最後の「HH:MM 着 ◯◯」までだけを見る。
-   上のメニューや横の広告はここで落ちる */
+   最初の「HH:MM 発」から最後の「HH:MM 着」までだけを見る */
 function routeLines(t){
-  const L=String(t).split(/\r?\n/).map(x=>x.trim()).filter(x=>x);
+  const L=tidyPaste(t).split("\n");
   const one=s=>((s.match(/\d{1,2}:\d{2}/g)||[]).length===1);
   let a=-1,b=-1;
   L.forEach((s,i)=>{
-    if(!one(s)||NGL.test(s)||YNG.test(s))return;   /* 検索条件の「08:37出発」などは数えない */
-    if(a<0&&/発/.test(s))a=i;
-    if(/着/.test(s))b=i;
+    if(!one(s)||NGL.test(s)||YNG.test(s))return;
+    if(a<0)a=i;
+    b=i;
   });
-  if(a<0){L.forEach((s,i)=>{if(one(s)&&!NGL.test(s)&&!YNG.test(s)&&a<0)a=i})}
   if(a<0)return L;
-  if(b<0||b<a){
-    /* 「着」が無い書き方のときは、最後に時刻が出てくる行まで */
-    L.forEach((s,i)=>{if(i>a&&one(s))b=i});
+  /* 最後の時刻の行に駅名が入っていればそこまで。
+     「09:11／着／青葉台」のように別行なら、駅名を1つだけ先まで取る */
+  const stnOf=s=>{
+    const r=pclean(String(s).replace(/\d{1,2}:\d{2}/g,"").replace(/[発着]/g,""));
+    return (r&&r.length<=14&&!/\d/.test(r)&&!NGL.test(r)&&!YNG.test(r)&&!/行$/.test(r))?r:"";
+  };
+  let end=b;
+  if(!stnOf(L[b])){
+    for(let i=b+1;i<L.length&&i<=b+6;i++){
+      const s=L[i];
+      if(/^[発着]$/.test(s)||YNG.test(s)||NGL.test(s)||!pclean(s)){end=i;continue}
+      if(!stnOf(s))break;
+      end=i;break;
+    }
   }
-  return (b>a)?L.slice(a,b+1):L.slice(a);
+  return L.slice(a,end+1);
 }
 function parseRoute(txt){
-  let t=String(txt||"").replace(/　/g," ")
-    .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
-    .replace(/[：]/g,":");
   const o={times:[],rails:[],tracks:[],stns:[]};
   const setTrack=(v)=>{
     const i=Math.max(0,o.rails.length-1);
     const cur=o.tracks[i]||"";
-    if(cur.indexOf(v)>=0)return;
+    if(!v||cur.indexOf(v)>=0)return;
     o.tracks[i]=cur?(cur+" "+v):v;
   };
-  routeLines(t).forEach(s=>{
-    if(YNG.test(s))return;                                  /* 画面の飾り */
+  routeLines(txt).forEach(s=>{
+    if(YNG.test(s))return;
+    if(/^[発着]$/.test(s))return;                              /* 「発」だけの行 */
     const tk=s.match(/(\d{1,2}):(\d{2})/g)||[];
-    const bn=s.match(/(\d+)\s*番線/);
-    if(bn){                                                 /* 番線の行 */
+    const bn=s.match(/([\d]+(?:[・,、\/][\d]+)*)\s*番線/);
+    if(bn){
       setTrack(bn[1]+"番線");
       const dm=s.replace(/[〔［\[(（][^〕］\])）]*[〕］\])）]/g,"").match(/([^\s→~〜]{1,10}行(?:き)?)/);
       if(dm&&!/線/.test(dm[1]))setTrack(dm[1]);
       return;
     }
-    if(tk.length>=2&&/[→~〜]/.test(s))return;               /* まとめ行 */
-    if(!tk.length&&/[→~〜]/.test(s))return;                 /* ページ見出し */
+    if(tk.length>=2&&/[→~〜]/.test(s))return;                  /* まとめ行 */
+    if(!tk.length&&/[→~〜]/.test(s))return;                    /* ページ見出し */
     if(/^乗換/.test(s))return;
     const body=s.replace(/\d+\s*番線/g,"");
     const isRail=/線|ライナー|エクスプレス|新幹線|ライン|バス/.test(pclean(body));
-    if(tk.length===1&&!isRail){                             /* 駅の発着行 */
-      if(NGL.test(s))return;                                /* 検索条件の「08:37出発」など */
-      const m=tk[0].split(":");
-      o.times.push(p2(m[0])+":"+m[1]);
+    if(tk.length&&!isRail){                                    /* 時刻の行 */
+      if(NGL.test(s))return;
+      tk.forEach(x=>{const m=x.split(":");o.times.push(p2(m[0])+":"+m[1])});
       const rest=pclean(s.replace(/\d{1,2}:\d{2}/g,"").replace(/[発着]/g,""));
       if(rest&&rest.length<=14&&!NGL.test(rest)&&!/\d/.test(rest)&&!/行$/.test(rest))o.stns.push(rest);
       return;
     }
-    if(isRail&&!tk.length){                                 /* 路線の行 */
+    if(isRail&&!tk.length){                                    /* 路線の行 */
       let nm=pclean(body);
       if(!nm||NGL.test(nm))return;
-      const md=nm.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
-      if(md){o.rails.push(md[1].trim());setTrack(md[2].trim())}
-      else o.rails.push(nm);
+      const sd=splitDest(nm);
+      o.rails.push(sd[0]);
+      if(sd[1])setTrack(sd[1]);
       return;
     }
     const nm=pclean(s);
     if(!nm)return;
-    if(/行(き)?$/.test(nm)&&nm.length<=12){setTrack(nm);return}   /* ◯◯行 */
+    if(/行(き)?$/.test(nm)&&nm.length<=12){setTrack(nm);return}
     if(NGL.test(nm))return;
     if(nm.length<=14&&!/\d/.test(nm))o.stns.push(nm);
   });
@@ -2653,30 +2679,56 @@ function tgBulk(){BULKON=!BULKON;render();
 function nstn(s){return String(s||"").replace(/\s/g,"").replace(/駅$/,"")}
 /* 貼り付けたテキストを、検索結果のかたまりごとに切り分ける */
 function splitBlocks(txt){
-  const L=String(txt||"").split(/\r?\n/),out=[];let cur=[];
-  const isHead=t=>/\d{1,2}:\d{2}/.test(t)&&/[→~〜]/.test(t)&&/着/.test(t);
-  L.forEach(l=>{
-    const t=l.trim();
-    if(!t){if(cur.length){out.push(cur);cur=[]}return}
-    if(isHead(t)&&cur.length){out.push(cur);cur=[]}
-    cur.push(t);
+  const L=tidyPaste(txt).split("\n").map(x=>x.trim()).filter(x=>x);
+  const one=s=>((s.match(/\d{1,2}:\d{2}/g)||[]).length===1);
+  const stnAt=(i)=>{
+    const pick=s=>{
+      const r=pclean(String(s||"").replace(/\d{1,2}:\d{2}/g,"").replace(/[発着]/g,""));
+      return (r&&r.length<=14&&!/\d/.test(r)&&!NGL.test(r)&&!YNG.test(r)
+              &&!/行$/.test(r)&&!/線/.test(r))?r:"";
+    };
+    let v=pick(L[i]);
+    /* 「08:54着」「09:01発」「中央林間」のように、時刻の行が続いてから
+       駅名が来る書き方があるので、時刻の行はまたいで探す */
+    for(let k=1;k<=5&&!v&&i+k<L.length;k++){
+      const s=L[i+k];
+      if(/^[発着]$/.test(s)||one(s))continue;
+      v=pick(s);
+      if(!v&&!YNG.test(s)&&!NGL.test(s)&&pclean(s))break;
+    }
+    return v;
+  };
+  /* 1本の検索結果は 発→着→発→着… と駅がつながる。
+     つながりが切れたところが、次の検索結果のはじまり */
+  /* 「08:41」の次の行に「発」だけが来る書き方もあるので、次の行も見る */
+  const kindAt=(i)=>{
+    const s=L[i];
+    if(/着/.test(s))return "a";
+    if(/発/.test(s))return "d";
+    const nx=L[i+1];
+    if(nx==="着")return "a";
+    if(nx==="発")return "d";
+    return "";
+  };
+  const cut=new Set();
+  let lastArr="";
+  L.forEach((s,i)=>{
+    if(/[→~〜]/.test(s)&&(s.match(/\d{1,2}:\d{2}/g)||[]).length>=2&&/着/.test(s)){cut.add(i);lastArr="";return}
+    if(!one(s)||NGL.test(s)||YNG.test(s))return;
+    const k=kindAt(i),st2=stnAt(i);
+    if(k==="a"){lastArr=st2||lastArr;return}
+    if(k==="d"){
+      if(lastArr&&st2&&st2!==lastArr){cut.add(i);lastArr=""}
+      return;
+    }
   });
+  const out=[];let cur=[];
+  L.forEach((s,i)=>{if(cut.has(i)&&cur.length){out.push(cur);cur=[]}cur.push(s)});
   if(cur.length)out.push(cur);
-  /* 「08:57発→09:10着」だけのかたまりは、次のかたまりの見出しとしてくっつける */
-  const mg=[];
-  for(let i=0;i<out.length;i++){
-    const b=out[i];
-    if(!b.filter(t=>!isHead(t)).length&&i+1<out.length){out[i+1]=b.concat(out[i+1]);continue}
-    mg.push(b);
-  }
-  /* 駅の発着行が入っていないかたまり（ページの上のメニューや広告）は捨てる */
-  const real=b=>b.some(s=>{
-    if(NGL.test(s)||YNG.test(s))return false;
-    return ((s.match(/\d{1,2}:\d{2}/g)||[]).length===1)&&/[発着]/.test(s);
-  });
-  const mg2=mg.filter(real);
-  const use=mg2.length?mg2:mg;
-  return use.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
+  const real=b=>b.some(s=>((s.match(/\d{1,2}:\d{2}/g)||[]).length>=1)&&!NGL.test(s)&&!YNG.test(s));
+  const use=out.filter(real);
+  return (use.length?use:out).map(b=>b.join("\n"))
+    .filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
 }
 /* かたまりを、いまのコースのどの区間に当てはめるか決める */
 function planBulk(txt){
