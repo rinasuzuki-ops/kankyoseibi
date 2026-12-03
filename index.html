@@ -2355,42 +2355,66 @@ const PASTE=new Set(),PTXT={};
 function tgPaste(i){PASTE.has(i)?PASTE.delete(i):PASTE.add(i);render()}
 function p2(x){return String(x).padStart(2,"0")}
 function pclean(s){
-  return String(s||"").replace(/[〔［\[(（].*?[〕］\])）]/g,"")
-    .replace(/^[｜|│↓▼・\s]+/,"").replace(/駅$/,"").trim();
+  return String(s||"")
+    .replace(/[〔［\[(（][^〕］\])）]*[〕］\])）]/g,"")      /* [発] などの囲み */
+    .replace(/時刻表|地図|出口案内|構内図|周辺地図|の運行情報/g,"")
+    .replace(/[｜|│↓▼・]+/g," ")
+    .replace(/^[\s>＞]+|[\s>＞]+$/g,"")
+    .replace(/駅$/,"").trim();
 }
-/* 貼り付けたテキストから 時刻 / 路線 / 番線 / 駅 を拾う */
+/* Yahoo!乗換の画面を広めにコピーしても読めるよう、要らない行を落とす */
+const YNG=/^(乗換案内|運行情報|駅情報|時刻表|情報対応履歴|路線図|路線情報|マイページ|広告|次の\d+件|到着時刻順|乗換回数順|料金の安い順|ルート保存|定期券|ルート共有|印刷する|検索|条件変更|もっと見る)/;
+const NGL=/乗換\s*[:：]|分\s*[（(]乗車|円|運賃|IC優先|定期|乗車券|料金|距離|件中|表示しています|出発|到着時刻|^#|km$|^\d+駅$|ダイヤ|徒歩|^\d+本前|^\d+本後/;
 function parseRoute(txt){
   let t=String(txt||"").replace(/　/g," ")
     .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
     .replace(/[：]/g,":");
   const o={times:[],rails:[],tracks:[],stns:[]};
-  const NG=/乗換\s*:|分\s*[（(]乗車|円|運賃|IC|定期|乗車券|料金|距離|検索|ルート|おすすめ|時刻表|ダイヤ|徒歩|^#/;
-  t.split(/\r?\n/).map(s=>s.trim()).filter(s=>s).forEach(s=>{
-    if(/→/.test(s)&&/発/.test(s)&&/着/.test(s))return;           /* 先頭のまとめ行 */
+  const setTrack=(v)=>{
+    const i=Math.max(0,o.rails.length-1);
+    const cur=o.tracks[i]||"";
+    if(cur.indexOf(v)>=0)return;
+    o.tracks[i]=cur?(cur+" "+v):v;
+  };
+  t.split(/\r?\n/).map(x=>x.trim()).filter(x=>x).forEach(s=>{
+    if(YNG.test(s))return;                                  /* 画面の飾り */
+    const tk=s.match(/(\d{1,2}):(\d{2})/g)||[];
     const bn=s.match(/(\d+)\s*番線/);
+    if(bn){                                                 /* 番線の行 */
+      setTrack(bn[1]+"番線");
+      const dm=s.replace(/[〔［\[(（][^〕］\])）]*[〕］\])）]/g,"").match(/([^\s→~〜]{1,10}行(?:き)?)/);
+      if(dm&&!/線/.test(dm[1]))setTrack(dm[1]);
+      return;
+    }
+    if(tk.length>=2&&/[→~〜]/.test(s))return;               /* まとめ行 */
+    if(!tk.length&&/[→~〜]/.test(s))return;                 /* ページ見出し */
+    if(/^乗換/.test(s))return;
     const body=s.replace(/\d+\s*番線/g,"");
-    const isRail=/線|ライナー|エクスプレス|新幹線|ライン/.test(body);
-    const tk=s.match(/(\d{1,2}):(\d{2})/);
-    if(tk&&!isRail){
-      o.times.push(p2(tk[1])+":"+tk[2]);
+    const isRail=/線|ライナー|エクスプレス|新幹線|ライン|バス/.test(pclean(body));
+    if(tk.length===1&&!isRail){                             /* 駅の発着行 */
+      if(NGL.test(s))return;                                /* 検索条件の「08:37出発」など */
+      const m=tk[0].split(":");
+      o.times.push(p2(m[0])+":"+m[1]);
       const rest=pclean(s.replace(/\d{1,2}:\d{2}/g,"").replace(/[発着]/g,""));
-      if(rest&&rest.length<=14&&!NG.test(rest)&&!/\d/.test(rest))o.stns.push(rest);
-      if(bn)o.tracks[Math.max(0,o.rails.length-1)]=bn[1]+"番線";
+      if(rest&&rest.length<=14&&!NGL.test(rest)&&!/\d/.test(rest)&&!/行$/.test(rest))o.stns.push(rest);
       return;
     }
-    if(isRail){
-      const nm=pclean(body);
-      if(nm)o.rails.push(nm);
-      if(bn)o.tracks[o.rails.length-1]=bn[1]+"番線";
+    if(isRail&&!tk.length){                                 /* 路線の行 */
+      let nm=pclean(body);
+      if(!nm||NGL.test(nm))return;
+      const md=nm.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
+      if(md){o.rails.push(md[1].trim());setTrack(md[2].trim())}
+      else o.rails.push(nm);
       return;
     }
-    if(bn){o.tracks[Math.max(0,o.rails.length-1)]=bn[1]+"番線";return}
-    if(NG.test(s))return;
     const nm=pclean(s);
-    if(nm&&nm.length<=14&&!/\d/.test(nm))o.stns.push(nm);
+    if(!nm)return;
+    if(/行(き)?$/.test(nm)&&nm.length<=12){setTrack(nm);return}   /* ◯◯行 */
+    if(NGL.test(nm))return;
+    if(nm.length<=14&&!/\d/.test(nm))o.stns.push(nm);
   });
-  const sn=[];o.stns.forEach(x=>{if(sn[sn.length-1]!==x)sn.push(x)});
-  o.stns=sn;
+  const tm=[];o.times.forEach(x=>{if(tm[tm.length-1]!==x)tm.push(x)});o.times=tm;
+  const sn=[];o.stns.forEach(x=>{if(sn[sn.length-1]!==x)sn.push(x)});o.stns=sn;
   return o;
 }
 /* 区間（r）に対して、貼り付け結果をどう当てはめるか決める */
@@ -2638,6 +2662,8 @@ function planBulk(txt){
     const o=parseRoute(blk);
     const a=nstn(o.stns[0]||""),b=nstn(o.stns[o.stns.length-1]||"");
     const leg=legs.find(L=>L.a===a&&L.b===b);
+    /* 区間の一部だけを検索したときに、そう言ってあげる */
+    const part=leg?null:legs.find(L=>L.a===a||L.b===b);
     const n=o.rails.length||1;
     let T=o.times.slice();
     if(T.length>2*n)T=T.slice(T.length-2*n);
@@ -2653,7 +2679,7 @@ function planBulk(txt){
     const first=rows[0]?rows[0].dep:"";
     let kind="main";
     if(leg){ if(used[leg.idx]) kind="alt"; else used[leg.idx]=first; }
-    return {no:i+1,a:a,b:b,leg:leg||null,rows:rows,kind:kind,
+    return {no:i+1,a:a,b:b,leg:leg||null,part:part||null,rows:rows,kind:kind,
       dep:first,arr:rows.length?rows[rows.length-1].arr:"",
       ok:!!leg&&rows.every(r=>r.dep&&r.arr)};
   });
@@ -2672,7 +2698,9 @@ function prevBulk(){
          ? '<b class="alts">代替便</b> '+esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着'
          : esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着　'+
            x.rows.length+'区間'+(x.ok?'':'<b class="ng"> 時刻が欠けています</b>'))
-      : '<b class="ng">当てはまる区間がありません</b>　'+esc(x.a||"？")+' → '+esc(x.b||"？");
+      : '<b class="ng">当てはまる区間がありません</b>　'+esc(x.a||"？")+' → '+esc(x.b||"？")+
+        (x.part?'<br><span class="ng">この区間は「'+esc(x.part.label)+
+          '」です。途中で切らずに、ぜんぶで検索してください</span>':'');
     return '<div class="'+cls+'"><div class="n">'+x.no+'</div><div>'+body+'</div></div>';
   }).join("")+
   '<div style="margin-top:6px"><b>'+n+'区間</b>に時刻を入れます'+
