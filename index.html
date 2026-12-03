@@ -2539,7 +2539,14 @@ function splitBlocks(txt){
     cur.push(t);
   });
   if(cur.length)out.push(cur);
-  return out.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
+  /* 「08:57発→09:10着」だけのかたまりは、次のかたまりの見出しとしてくっつける */
+  const mg=[];
+  for(let i=0;i<out.length;i++){
+    const b=out[i];
+    if(!b.filter(t=>!isHead(t)).length&&i+1<out.length){out[i+1]=b.concat(out[i+1]);continue}
+    mg.push(b);
+  }
+  return mg.map(b=>b.join("\n")).filter(b=>(b.match(/\d{1,2}:\d{2}/g)||[]).length>=2);
 }
 /* かたまりを、いまのコースのどの区間に当てはめるか決める */
 function planBulk(txt){
