@@ -294,8 +294,16 @@ body.site .wrap{display:none}
 #sug .none{font-size:12px;color:var(--sub)}
 @media(max-width:720px){.sgi{flex-wrap:wrap}.sgi .b{flex:1 1 100%}}
 
-#bulk{display:none;margin-top:10px;border:1px solid #C5D6E6;border-radius:4px;background:#F7FAFC;padding:10px}
-#bulk.on{display:block}
+/* 画面について回る。運行表を見ながら貼れるように */
+#bulk{display:none}
+#bulk.on{display:block;position:fixed;left:12px;right:12px;bottom:12px;z-index:58;
+ max-width:620px;margin:0 auto;border:1px solid #B9C8D8;border-radius:8px;background:#F7FAFC;
+ padding:11px 12px;box-shadow:0 6px 24px rgba(16,42,67,.28);max-height:72vh;overflow-y:auto;
+ -webkit-overflow-scrolling:touch}
+body.site #bulk.on{display:none}
+#bulk textarea{min-height:90px}
+@media(max-width:720px){#bulk.on{left:8px;right:8px;bottom:8px;max-height:66vh}
+  #bulk textarea{min-height:76px}}
 #bulk h3{margin:0 0 6px;font-size:13px;color:var(--band)}
 #bulk h3 span{font-weight:400;color:var(--sub);font-size:11px;margin-left:6px}
 #bulk textarea{width:100%;min-height:120px;font-family:inherit;font-size:13px;padding:7px;
@@ -346,6 +354,12 @@ body.site .wrap{display:none}
  border-radius:5px;padding:9px 10px}
 .swb{display:block;width:100%;text-align:left;margin-bottom:5px;line-height:1.35}
 .swb small{display:block;font-weight:400;font-size:11px;opacity:.85}
+
+#tabwarn{display:none}
+#tabwarn.on{display:block;margin:10px 16px 0;border:2px solid #C0392B;background:#FDF0EE;
+ border-radius:6px;padding:11px 12px}
+#tabwarn>b{font-size:14px;color:#8C3A2C}
+@media(max-width:720px){#tabwarn.on{margin:10px 10px 0}}
 #distbox{display:none}
 #distbox.on{display:block;margin:10px 16px 0;border:1px solid #E8D9A8;background:#FFF8E7;
  border-radius:6px;padding:10px 12px}
@@ -412,6 +426,7 @@ body:not(.site) .wrap{padding-bottom:84px}
  background:var(--band);color:#fff;border:0;border-radius:24px;padding:12px 18px;
  font-family:inherit;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(16,42,67,.3);cursor:pointer}
 body:not(.site) #sfab{display:block}
+body.pasting #sfab{display:none}
 #sfab.on{background:#B9822B}
 #sortp{position:fixed;left:12px;bottom:66px;z-index:59;display:none;
  width:330px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #B9C8D8;
@@ -472,6 +487,7 @@ body.sortp:not(.site) #sortp{display:block}
 </div>
 <div id="msg"></div>
 <div id="newer"></div>
+<div id="tabwarn"></div>
 <div id="distbox"></div>
 <div id="nrbox"></div>
 <div id="siteview"></div>
@@ -1807,7 +1823,7 @@ async function doSave(){
   const p=payload();
   if(persist==="ws"){try{await window.storage.set(SKEY,p);
     saveMsg("自動保存済み　<span style=\"color:#1F7A5C\">"+stnow()+"</span>");return}catch(e){}}
-  if(persist==="ls"){try{localStorage.setItem(SKEY,p);
+  if(persist==="ls"){try{MYSAVE=p;localStorage.setItem(SKEY,p);
     saveMsg("自動保存済み　<span style=\"color:#1F7A5C\">"+stnow()+"</span>");return}catch(e){}}
   saveMsg("<span style=\"color:#C0392B\">この画面では自動保存できません。</span>作業後に「バックアップを書き出す」を押してください。");
 }
@@ -2353,6 +2369,7 @@ function stampNow(){const d=new Date(),z=n=>String(n).padStart(2,"0");
   return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())}
 function checkPub(){
   try{dirtyLoad()}catch(e){}
+  try{tabSync()}catch(e){}
   const w=document.getElementById("pubwho"),u=document.getElementById("puburl");
   if(w)w.value=who();
   if(u)u.value=lsGet(GASKEY);
@@ -2686,8 +2703,10 @@ function putEv(t,idx){
 /* ===== 乗換結果をまとめて貼り付けて、全区間の時刻を一気に入れる ===== */
 let BULKON=false,BTXT="";
 function delAlt(i,k){const it=IT(i);if(!it.alt)return;it.alt.splice(k,1);save();render()}
-function tgBulk(){BULKON=!BULKON;render();
-  if(BULKON){const e=document.getElementById("bulk");if(e)e.scrollIntoView({block:"nearest"})}}
+function tgBulk(){BULKON=!BULKON;
+  document.body.classList.toggle("pasting",BULKON);
+  if(BULKON&&SORTP){SORTP=false;document.body.classList.remove("sortp")}
+  render();}
 function nstn(s){return String(s||"").replace(/\s/g,"").replace(/駅$/,"")}
 /* 貼り付けたテキストを、検索結果のかたまりごとに切り分ける */
 function splitBlocks(txt){
@@ -2831,9 +2850,8 @@ function applyBulk(){
     r.hops.forEach(x=>{if(x.wait<0)bad++})})}catch(e){}
   let left=0;try{left=reList(calc(C())).length}catch(e){}
   if(!left)BULKON=false;
+  document.body.classList.toggle("pasting",BULKON);
   render();
-  if(BULKON)setTimeout(()=>{const e=document.getElementById("bulk");
-    if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},80);
   say(n+"区間を入れました"+(na?"（代替便 "+na+"件）":"")+
     (bad?"　／　"+bad+"区間が間に合わなくなりました":"")+
     (left?"　／　のこり"+left+"区間":"　／　この コースは全部そろいました"));
@@ -3571,6 +3589,52 @@ function undoC(){
   say("ひとつ前に戻しました"+(UNDO.length?("（あと"+UNDO.length+"回戻せます）"):""));
   if(gasURL())setTimeout(()=>{try{pubSaveAll()}catch(e){}},300);
 }
+
+/* ===== ルートビルダーを2つの画面で開いているときの取りこぼし防止 =====
+   片方で直しても、もう片方の画面は古い内容を持ったまま。
+   そちらが保存すると、直した内容が消えてしまう。
+   別の画面が保存したら、こちらも合わせる（直しかけがあるときは聞く） */
+let MYSAVE=null,TABWARN=null;
+function tabSync(){
+  try{
+    window.addEventListener("storage",ev=>{
+      if(!ev||ev.key!==SKEY||!ev.newValue)return;
+      if(ev.newValue===MYSAVE)return;                /* 自分が書いたもの */
+      let mine=null;try{mine=payload()}catch(e){}
+      if(mine&&MYSAVE&&mine===MYSAVE){               /* こちらに直しかけは無い */
+        try{
+          applyState(JSON.parse(ev.newValue));
+          MYSAVE=ev.newValue;
+          buildPicker();render();
+          say("別の画面での変更を反映しました");
+        }catch(e){}
+        return;
+      }
+      TABWARN=ev.newValue;                            /* 直しかけがある。聞く */
+      tabBox();
+    });
+  }catch(e){}
+}
+function tabBox(){
+  const el=document.getElementById("tabwarn");if(!el)return;
+  if(!TABWARN){el.className="";el.innerHTML="";return}
+  el.className="on";
+  el.innerHTML='<b>この画面とは別に、もうひとつ開いている画面で変更がありました</b>'+
+    '<p class="hint" style="margin:3px 0 7px">どちらを残すか選んでください。'+
+    'そのままにすると、あとで保存したほうで上書きされてしまいます。</p>'+
+    '<button class="btn sm" onclick="tabTake()">あちらの変更を取り込む</button> '+
+    '<button class="btn ghost sm" onclick="tabKeep()">この画面の内容を残す</button>';
+}
+function tabTake(){
+  if(!TABWARN)return;
+  try{applyState(JSON.parse(TABWARN));MYSAVE=TABWARN}catch(e){}
+  TABWARN=null;buildPicker();render();say("あちらの変更を取り込みました");
+}
+function tabKeep(){
+  TABWARN=null;render();
+  clearTimeout(saveT);saveT=setTimeout(doSave,100);
+  say("この画面の内容を残しました。もう一方の画面は開き直してください");
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -3581,6 +3645,7 @@ buildPicker();const BOOTP=boot();
       if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
     try{telCount()}catch(e){}
     try{distBox()}catch(e){}
+    try{tabBox()}catch(e){}
     try{swapBox()}catch(e){}
     try{nrBox()}catch(e){}
     try{drawSortP()}catch(e){}
