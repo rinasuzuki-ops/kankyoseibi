@@ -323,6 +323,17 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+#distbox{display:none}
+#distbox.on{display:block;margin:8px 0 0;border:1px solid #E8D9A8;background:#FFF8E7;
+ border-radius:5px;padding:9px 10px}
+#distbox>b{font-size:13px;color:#8A6212}
+.dsr{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);
+ border-radius:4px;padding:7px 9px;margin-bottom:4px;font-size:12px}
+.dsr>div{flex:1 1 auto;min-width:0}
+.dsr small{display:block;color:var(--sub);font-size:11px;line-height:1.6;margin-top:2px}
+.dsr button{flex:0 0 auto}
+@media(max-width:720px){.dsr{flex-wrap:wrap}.dsr>div{flex:1 1 100%}}
+
 .phrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .phbtn{display:inline-block;background:#fff;border:1px dashed #9FB6CB;color:var(--band);
  border-radius:5px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer}
@@ -573,6 +584,7 @@ body.sortp:not(.site) #sortp{display:block}
         <button class="btn ghost sm" onclick="document.getElementById('imp').click()">読み込む</button>
         <button class="btn ghost sm" onclick="resetAll()">最初からやり直す</button>
         <p class="hint" id="ovcount"></p>
+        <div id="distbox"></div>
 <div class="pubbox">
 <p><b>全員で共有する保存先</b>（Googleスプレッドシート）</p>
 <label class="hint" style="display:block;margin:0 0 3px">あなたの名前（誰が更新したか記録します）</label>
@@ -636,6 +648,8 @@ const S = DATA.stores, SEG = DATA.segs, BL = DATA.blocks, PAIRD = DATA.pairs||{}
 const EVL = {rest:{n:"休憩",m:30},quiz:{n:"質問タイム（車内）",m:0},jan:{n:"シェアじゃんけん",m:5}};
 let courses = [{"name":"１日目A①","date":"2026-12-01","start":"08:20","items":[{"type":"stop","id":"24","dep":null,"arr":null,"hdep":["09:11"],"harr":["09:19"]},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"42","dep":null,"arr":null,"hdep":["08:37"],"harr":["08:48"],"htw":[]},{"type":"stop","id":"50","dep":null,"arr":null,"hdep":["09:06"],"harr":["09:11"]},{"type":"stop","id":"6","dep":null,"arr":null,"hdep":["09:28"],"harr":["09:37"],"htw":[]},{"type":"stop","id":"36","dep":null,"arr":null,"hdep":["09:57"],"harr":["10:01"],"htw":[]},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"セブン-イレブン 江東橋3丁目店（江東橋3-13-1 KS15ビル）"},{"type":"stop","id":"13","dep":null,"arr":null,"hdep":["10:24"],"harr":["10:27"]},{"type":"stop","id":"33","dep":null,"arr":null,"hdep":["10:37"],"harr":[],"htw":[]},{"type":"stop","id":"19","dep":null,"arr":null,"hdep":["10:55"],"harr":["10:57"],"htw":[]},{"type":"stop","id":"16","dep":null,"arr":null,"hdep":["11:23"],"harr":["11:34"],"htw":[]},{"type":"stop","id":"15","dep":null,"arr":null,"hdep":["11:48"],"harr":["11:57"],"htw":[]},{"type":"stop","id":"29","dep":null,"arr":null},{"type":"stop","id":"F2","dep":null,"arr":null,"hdep":["12:22","12:34"],"harr":["12:26","12:37"],"htw":[],"via":["品川"]},{"type":"stop","id":"38","dep":null,"arr":null,"hdep":["12:50","13:01"],"harr":["12:52","13:06"],"htw":[],"via":["品川"]},{"type":"quiz","min":0,"label":"質問タイム（車内）","ph":null},{"type":"stop","id":"25","dep":null,"arr":null,"hdep":["13:22","13:38"],"harr":["13:29","13:50"],"via":["三田"],"htw":[],"mode":null},{"type":"stop","id":"S2","dep":null,"arr":null},{"type":"rest","min":29,"label":"休憩"},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"H2","dep":"本蓮沼","arr":null,"hdep":["14:45"],"harr":["15:03"],"htw":[]},{"type":"stop","id":"H3","dep":"本蓮沼","arr":null},{"type":"stop","id":"7","dep":null,"arr":null},{"type":"stop","id":"10","dep":null,"arr":null,"hdep":["16:29"],"harr":["16:30"]},{"type":"stop","id":"11","dep":null,"arr":null},{"type":"stop","id":"46","dep":null,"arr":null},{"type":"stop","id":"23","dep":null,"arr":null,"hdep":["17:03"],"harr":["17:05"]},{"type":"stop","id":"H1","dep":null,"arr":null}],"wp":"office"},{"name":"2日目A①","date":"2026-12-02","start":"08:20","items":[{"type":"stop","id":"48","dep":null,"arr":null},{"type":"stop","id":"49","dep":null,"arr":null,"harr":["08:54","09:11"],"via":["中央林間"],"hdep":[null,"09:01"],"htw":[]},{"type":"stop","id":"47","dep":null,"arr":null,"mode":null,"hdep":["09:32","09:52","10:07"],"harr":["09:45","10:00","10:13"],"via":["溝の口","登戸"],"htw":[]},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"S1","dep":null,"arr":null,"hdep":["10:27"],"harr":["10:34"]},{"type":"stop","id":"20","dep":null,"arr":null,"hdep":["10:53"],"harr":["10:57"]},{"type":"stop","id":"4","dep":null,"arr":null},{"type":"stop","id":"37","dep":null,"arr":null},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"ファミリーマート 渋谷2-20-11（小寺ビル1F）"},{"type":"stop","id":"F3","dep":null,"arr":null,"via":["目黒"],"hdep":["11:59","12:11"],"harr":["12:04","12:15"],"htw":[]},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"26","dep":null,"arr":null,"hdep":["12:33"],"harr":["12:49"]},{"type":"stop","id":"F4","dep":null,"arr":null,"hdep":["13:05"],"harr":["13:13"]},{"type":"stop","id":"32","dep":null,"arr":null,"hdep":["13:26"],"harr":["13:30"]},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"45","dep":null,"arr":null,"hdep":["13:45","13:55"],"harr":["13:50","14:13"],"via":["横浜"],"htw":[]},{"type":"rest","min":30,"label":"休憩","ph":"arrive"},{"type":"stop","id":"27","dep":null,"arr":null,"via":[],"hdep":["14:35"],"harr":["15:12"],"htw":[]},{"type":"stop","id":"31","dep":null,"arr":null},{"type":"stop","id":"F1","dep":null,"arr":null,"hdep":["16:30"],"harr":["16:33"],"htw":[]},{"type":"stop","id":"22","dep":null,"arr":"川崎","hdep":["16:21"],"harr":["16:34"],"htw":[],"mode":"walk"},{"type":"stop","id":"41","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"mode":"walk"},{"type":"stop","id":"28","dep":null,"arr":null,"hdep":["17:12"],"harr":["17:21"]}],"wp":"office","wpt":"東銀座","wleg":{"hdep":["17:37","18:01"],"via":["新橋"],"harr":["17:52","18:03"],"htw":[]}},{"name":"２日目B①","date":"2026-12-02","start":"09:10","items":[{"type":"stop","id":"51","dep":"川越","arr":null},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"3","dep":null,"arr":null,"hdep":["09:32"],"harr":["09:53"]},{"type":"stop","id":"14","dep":null,"arr":null,"hdep":["10:16"],"harr":["10:39"]},{"type":"stop","id":"34","dep":null,"arr":null,"dept":"11:00","hdep":["11:00","11:11","11:27"],"harr":[null,"11:19","11:37"],"via":["赤羽","池袋"],"htw":[null,6]},{"type":"stop","id":"18","dep":null,"arr":null,"harr":["11:59"],"mode":null,"hdep":[],"htw":[]},{"type":"stop","id":"40","dep":null,"arr":null,"mode":"walk"},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"セブン-イレブン 池袋駅西口公園店（西池袋1-15-6）"},{"type":"quiz","min":0,"label":"質問②（車内・池袋→駒込）"},{"type":"stop","id":"44","dep":null,"arr":null,"hdep":["12:34"],"harr":[],"htw":[]},{"type":"stop","id":"35","dep":null,"arr":null,"hdep":["12:51"],"harr":[],"htw":[]},{"type":"stop","id":"5","dep":null,"arr":"西武新宿","hdep":["13:23"],"harr":["13:26"],"htw":[]},{"type":"stop","id":"1","dep":null,"arr":null,"hdep":["13:42"],"harr":["13:47"]},{"type":"stop","id":"17","dep":"新宿","arr":null},{"type":"stop","id":"9","dep":null,"arr":null},{"type":"stop","id":"2","dep":"西新宿","arr":"新宿"},{"type":"stop","id":"43","dep":null,"arr":null,"hdep":["14:33"],"harr":["14:39"],"htw":[]},{"type":"stop","id":"21","dep":null,"arr":null},{"type":"rest","min":25,"label":"休憩","ph":"arrive"},{"type":"stop","id":"8","dep":null,"arr":null,"mode":"train","hdep":["15:15"],"harr":[],"htw":[]},{"type":"stop","id":"30","dep":null,"arr":null,"hdep":["15:59"],"harr":[],"htw":[]},{"type":"stop","id":"HJ","dep":null,"arr":null,"hdep":["16:24","16:31","16:39"],"harr":["16:29","16:38","17:01"],"via":["三鷹","国分寺"],"htw":[]},{"type":"quiz","min":0,"label":"質問③（車内）"},{"type":"stop","id":"39","dep":null,"arr":null,"hdep":["17:10"],"harr":[],"htw":[]}],"wp":"room","wmv":"15","wpt":"エイトビル 3階","wmin":"60","waddr":"東京都八王子市明神町3-20-5 エイトビル3階"},{"name":"２日目B①（12/24）","date":"2026-12-24","start":"08:20","items":[{"type":"stop","id":"24","dep":null,"arr":null,"hdep":["09:11"],"harr":["09:19"]},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"42","dep":null,"arr":null,"hdep":["08:37"],"harr":["08:48"],"htw":[]},{"type":"stop","id":"50","dep":null,"arr":null,"hdep":["09:06"],"harr":["09:11"]},{"type":"stop","id":"6","dep":null,"arr":null,"hdep":["09:28"],"harr":["09:37"],"htw":[]},{"type":"stop","id":"36","dep":null,"arr":null,"hdep":["09:57"],"harr":["10:01"],"htw":[]},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"セブン-イレブン 江東橋3丁目店（江東橋3-13-1 KS15ビル）"},{"type":"stop","id":"13","dep":null,"arr":null,"hdep":["10:24"],"harr":["10:27"]},{"type":"stop","id":"33","dep":null,"arr":null,"hdep":["10:37"],"harr":[],"htw":[]},{"type":"stop","id":"19","dep":null,"arr":null,"hdep":["10:55"],"harr":["10:57"],"htw":[]},{"type":"stop","id":"16","dep":null,"arr":null,"hdep":["11:23"],"harr":["11:34"],"htw":[]},{"type":"stop","id":"15","dep":null,"arr":null,"hdep":["11:48"],"harr":["11:57"],"htw":[]},{"type":"stop","id":"29","dep":null,"arr":null},{"type":"stop","id":"F2","dep":null,"arr":null,"hdep":["12:22","12:34"],"harr":["12:26","12:37"],"htw":[],"via":["品川"]},{"type":"stop","id":"38","dep":null,"arr":null,"hdep":["12:50","13:01"],"harr":["12:52","13:06"],"htw":[],"via":["品川"]},{"type":"quiz","min":0,"label":"質問タイム（車内）","ph":null},{"type":"stop","id":"25","dep":null,"arr":null,"hdep":["13:22","13:38"],"harr":["13:29","13:50"],"via":["三田"],"htw":[],"mode":null},{"type":"stop","id":"S2","dep":null,"arr":null},{"type":"rest","min":29,"label":"休憩"},{"type":"quiz","min":0,"label":"質問タイム（車内）"},{"type":"stop","id":"H2","dep":"本蓮沼","arr":null,"hdep":["14:45"],"harr":["15:03"],"htw":[]},{"type":"stop","id":"H3","dep":"本蓮沼","arr":null},{"type":"stop","id":"7","dep":null,"arr":null},{"type":"stop","id":"10","dep":null,"arr":null,"hdep":["16:29"],"harr":["16:30"]},{"type":"stop","id":"11","dep":null,"arr":null},{"type":"stop","id":"46","dep":null,"arr":null},{"type":"stop","id":"23","dep":null,"arr":null,"hdep":["17:03"],"harr":["17:05"]},{"type":"stop","id":"H1","dep":null,"arr":null}],"wp":"office"},{"name":"１日目A①（12/23）","date":"2026-12-23","start":"08:20","items":[{"type":"stop","id":"48","dep":null,"arr":null},{"type":"stop","id":"49","dep":null,"arr":null,"harr":["08:54","09:11"],"via":["中央林間"],"hdep":[null,"09:01"],"htw":[]},{"type":"quiz","min":0,"label":"質問①（車内・溝の口→登戸）"},{"type":"stop","id":"47","dep":null,"arr":null,"mode":null,"hdep":["09:32","09:52","10:07"],"harr":["09:45","10:00","10:13"],"via":["溝の口","登戸"],"htw":[]},{"type":"stop","id":"S1","dep":null,"arr":null,"hdep":["10:27"],"harr":["10:34"]},{"type":"stop","id":"20","dep":null,"arr":null,"hdep":["10:53"],"harr":["10:57"]},{"type":"stop","id":"4","dep":null,"arr":null},{"type":"stop","id":"37","dep":null,"arr":null},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"ファミリーマート 渋谷2-20-11（小寺ビル1F）"},{"type":"stop","id":"F3","dep":null,"arr":null,"via":["目黒"],"hdep":["11:59","12:11"],"harr":["12:04","12:15"],"htw":[]},{"type":"quiz","min":0,"label":"質問②（車内）"},{"type":"stop","id":"26","dep":null,"arr":null,"hdep":["12:33"],"harr":["12:49"]},{"type":"stop","id":"F4","dep":null,"arr":null,"hdep":["13:05"],"harr":["13:13"]},{"type":"stop","id":"32","dep":null,"arr":null,"hdep":["13:26"],"harr":["13:30"]},{"type":"quiz","min":0,"label":"質問③（車内・横浜→新杉田）"},{"type":"stop","id":"45","dep":null,"arr":null,"hdep":["13:45","13:55"],"harr":["13:50","14:13"],"via":["横浜"],"htw":[]},{"type":"rest","min":30,"label":"休憩","ph":"arrive"},{"type":"stop","id":"27","dep":null,"arr":null,"via":[],"hdep":["14:35"],"harr":["15:12"],"htw":[]},{"type":"stop","id":"31","dep":null,"arr":null},{"type":"stop","id":"F1","dep":null,"arr":null,"hdep":["16:30"],"harr":["16:33"],"htw":[]},{"type":"stop","id":"22","dep":null,"arr":"川崎","hdep":["16:21"],"harr":["16:34"],"htw":[],"mode":"walk"},{"type":"stop","id":"41","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"mode":"walk"},{"type":"stop","id":"28","dep":null,"arr":null,"hdep":["17:12"],"harr":["17:21"]}],"wp":"office","wpt":"東銀座","wleg":{"hdep":["17:37","18:01"],"via":["新橋"],"harr":["17:52","18:03"],"htw":[]}},{"name":"2日目A①（12/24）","date":"2026-12-24","start":"08:50","items":[{"type":"stop","id":"51","dep":"川越","arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"3","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"55","dep":null,"arr":null,"mode":"walk","hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"quiz","min":0,"label":"質問①（車内・大宮→川口）"},{"type":"stop","id":"14","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"34","dep":null,"arr":null,"dept":"11:00","hdep":[],"harr":[],"via":["赤羽","池袋"],"htw":[],"hfor":null},{"type":"stop","id":"18","dep":null,"arr":null,"harr":[],"mode":null,"hdep":[],"htw":[],"hfor":null},{"type":"stop","id":"40","dep":null,"arr":null,"mode":"walk","hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"jan","min":5,"label":"シェアじゃんけん","place":"セブン-イレブン 池袋駅西口公園店（西池袋1-15-6）"},{"type":"quiz","min":0,"label":"質問②（車内・池袋→駒込）"},{"type":"stop","id":"44","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"35","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"5","dep":null,"arr":"西武新宿","hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"1","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"17","dep":"新宿","arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"9","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"2","dep":"西新宿","arr":"新宿","hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"43","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"21","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"rest","min":25,"label":"休憩","ph":"arrive"},{"type":"stop","id":"8","dep":null,"arr":null,"mode":"train","hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"30","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null},{"type":"stop","id":"HJ","dep":null,"arr":null,"hdep":[],"harr":[],"via":["三鷹","国分寺"],"htw":[],"hfor":null},{"type":"quiz","min":0,"label":"質問③（車内）"},{"type":"stop","id":"39","dep":null,"arr":null,"hdep":[],"harr":[],"htw":[],"hfor":null}],"wp":""}];
 let ci = 0;
+/* このページに入っている「配布データ」。端末の保存を読み込む前に控えておく */
+const DEFC = JSON.parse(JSON.stringify(courses));
 let OV = {stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{}};
 function ST(){return S.concat(OV.news||[])}
 const C = ()=>courses[ci];
@@ -1744,9 +1758,10 @@ async function boot(){
     const r=await window.storage.get(SKEY);if(r&&r.value)raw=r.value}}catch(e){persist=null}
   if(persist===null){try{localStorage.setItem("__t","1");localStorage.removeItem("__t");persist="ls";
     raw=localStorage.getItem(SKEY)}catch(e){persist=null}}
-  if(raw){try{applyState(JSON.parse(raw));pickToday();buildPicker();render();try{telCount()}catch(e){}
+  if(raw){try{applyState(JSON.parse(raw));pickToday();buildPicker();render();
+      try{telCount()}catch(e){}try{distBox()}catch(e){}
     say("前回の続きから復元しました（"+courses.length+"コース）");return}catch(e){}}
-  pickToday();render();try{telCount()}catch(e){}doSave();
+  pickToday();render();try{telCount()}catch(e){}try{distBox()}catch(e){}doSave();
 }
 function resetAll(){
   courses=[{name:"1日目 A班",date:"2026-08-26",start:"09:00",items:[]}];ci=0;
@@ -3042,6 +3057,91 @@ function resetTimes(){
   rstArm=false;save();render();
   say(n+"区間の時刻を自動に戻しました。上の「調べ直したい区間」から入れ直せます");
 }
+
+/* ===== 配布データとの差し替え =====
+   このページ（GitHub）に入っているコースと、端末に保存されているコースを
+   見くらべて、違うものだけ入れ替えられるようにする。
+   端末の保存が優先される作りなので、これがないとページを直しても届かない */
+function firstStopId(c){const f=(c.items||[]).find(x=>x.type==="stop");return f?String(f.id):""}
+function dnum(d){const t=new Date(String(d||"")+"T00:00:00").getTime();return isNaN(t)?0:t}
+/* 中身くらべ用の指紋。uid や内部的な印（hfor）は無視する */
+function bare(c){
+  const it=(c.items||[]).map(x=>x.type==="stop"
+    ? ["S",x.id,(x.hdep||[]).join(","),(x.harr||[]).join(","),(x.via||[]).join(","),
+       x.mode||"",(x.alt||[]).join(",")].join("|")
+    : [x.type,x.label||"",x.min||"",x.ph||"",x.place||""].join("|"));
+  return JSON.stringify([c.name||"",c.date||"",c.start||"",c.wp||"",c.wpt||"",c.wmv||"",
+    c.wmin||"",c.wstn||"",c.wex||"",c.wwalk||"",c.waddr||"",c.mp||"",c.mpt||"",it]);
+}
+/* 配布データの1コースが、いまのどのコースにあたるか */
+function matchCourse(d){
+  let m=d.uid&&courses.find(c=>c.uid===d.uid);
+  if(!m)m=courses.find(c=>nmkey(c)===nmkey(d));
+  if(!m){
+    const fs=firstStopId(d),dt=dnum(d.date);
+    m=courses.find(c=>firstStopId(c)===fs&&dt&&Math.abs(dnum(c.date)-dt)<=10*86400000);
+  }
+  return m||null;
+}
+function distDiffs(){
+  const out=[],used=[];
+  DEFC.forEach(d=>{
+    let m=matchCourse(d);
+    if(m&&used.indexOf(m)>=0)m=null;
+    if(m)used.push(m);
+    if(m&&bare(m)===bare(d))return;              /* 同じなら出さない */
+    out.push({def:d,cur:m});
+  });
+  return out;
+}
+function distWhat(x){
+  const d=x.def,c=x.cur;
+  if(!c)return "このコースは端末にありません（追加されます）";
+  const w=[];
+  if(c.name!==d.name)w.push("名前 "+esc(c.name)+" → "+esc(d.name));
+  if(c.date!==d.date)w.push("日付 "+esc(c.date)+" → "+esc(d.date));
+  if(c.start!==d.start)w.push("集合 "+esc(c.start||"")+" → "+esc(d.start||""));
+  const ns=c.items.filter(y=>y.type==="stop").length,nd=d.items.filter(y=>y.type==="stop").length;
+  if(ns!==nd)w.push("店数 "+ns+" → "+nd);
+  const wc=(c.wpt||c.wp||"なし"),wd=(d.wpt||d.wp||"なし");
+  if(wc!==wd)w.push("振り返り "+esc(wc)+" → "+esc(wd));
+  if(!w.length)w.push("時刻など中身がちがいます");
+  return w.join("　／　");
+}
+function distBox(){
+  const el=document.getElementById("distbox");if(!el)return;
+  let D=[];try{D=distDiffs()}catch(e){D=[]}
+  if(!D.length){el.className="";el.innerHTML="";return}
+  el.className="on";
+  el.innerHTML='<b>このページの配布データと違うコースが '+D.length+'件あります</b>'+
+    '<p class="hint" style="margin:3px 0 6px">端末に保存した内容が優先されるので、'+
+    'ページを更新しただけでは届きません。入れ替えたいものだけ押してください。</p>'+
+    D.map((x,k)=>'<div class="dsr"><div><b>'+esc(x.def.name)+'</b>（'+esc(x.def.date||"")+'）'+
+      '<small>'+distWhat(x)+'</small></div>'+
+      '<button class="btn sm" onclick="distTake('+k+')">入れ替える</button></div>').join("")+
+    (D.length>1?'<div style="margin-top:6px"><button class="btn sm" onclick="distTakeAll()">'+
+      D.length+'件ぜんぶ入れ替える</button></div>':'');
+}
+function distApply(x){
+  const d=JSON.parse(JSON.stringify(x.def));
+  if(x.cur){ d.uid=x.cur.uid||cuid(x.cur); const i=courses.indexOf(x.cur); courses[i]=d; }
+  else { cuid(d); courses.push(d); }
+  return d;
+}
+function distTake(k){
+  const D=distDiffs(),x=D[k];if(!x){render();return}
+  const d=distApply(x);
+  ci=courses.indexOf(d);_svScrolled=false;save();render();
+  say("「"+d.name+"」を配布データに入れ替えました");
+  if(gasURL())pubSave();
+}
+function distTakeAll(){
+  const D=distDiffs();if(!D.length)return;
+  D.forEach(distApply);
+  save();pickToday();render();
+  say(D.length+"件を配布データに入れ替えました");
+  if(gasURL())pubSaveAll();
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -3051,6 +3151,7 @@ buildPicker();const BOOTP=boot();
     try{const e=document.getElementById("sug");
       if(e){e.className=SUGON?"on":"";e.innerHTML=SUGON?sugHTML():""}}catch(e){}
     try{telCount()}catch(e){}
+    try{distBox()}catch(e){}
     try{drawSortP()}catch(e){}
     try{const e=document.getElementById("bulk");
       if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
