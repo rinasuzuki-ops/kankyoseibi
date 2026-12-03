@@ -2355,12 +2355,15 @@ const PASTE=new Set(),PTXT={};
 function tgPaste(i){PASTE.has(i)?PASTE.delete(i):PASTE.add(i);render()}
 function p2(x){return String(x).padStart(2,"0")}
 function pclean(s){
-  return String(s||"")
+  let r=String(s||"")
     .replace(/[〔［\[(（][^〕］\])）]*[〕］\])）]/g,"")      /* [発] などの囲み */
     .replace(/時刻表|地図|出口案内|出口|構内図|周辺地図|の運行情報/g,"")
     .replace(/[｜|│↓▼・]+/g," ")
     .replace(/^[\s>＞*＊-]+|[\s>＞]+$/g,"")
     .replace(/駅$/,"").trim();
+  /* 「発高座渋谷」「着 青葉台」のように発着がくっついてくる貼り方への対応 */
+  if(/^[発着][\s]*./.test(r)&&!/^発寒/.test(r))r=r.replace(/^[発着][\s]*/,"").trim();
+  return r;
 }
 /* コピーの形をそろえる。Markdownのリンクや箇条書きの印を外す */
 function tidyPaste(t){
