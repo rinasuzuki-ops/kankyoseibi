@@ -370,6 +370,7 @@ body.site .wrap{display:none}
 @media(max-width:720px){.rl{flex-wrap:wrap}.rl .s{flex:1 1 100%}.rl a{padding:8px 14px;font-size:13px}}
 
 /* ===== 画面について回る「順番を変える」パネル ===== */
+body:not(.site) .wrap{padding-bottom:84px}
 #sfab{position:fixed;left:12px;bottom:14px;z-index:60;display:none;
  background:var(--band);color:#fff;border:0;border-radius:24px;padding:12px 18px;
  font-family:inherit;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(16,42,67,.3);cursor:pointer}
@@ -552,6 +553,7 @@ body.sortp:not(.site) #sortp{display:block}
         <button class="btn ghost sm" onclick="addEv('jan')">シェアじゃんけん</button>
         <button class="btn sm" onclick="tgSug()">置き場所を提案させる</button>
         <button class="btn sm" onclick="tgBulk()">乗換結果をまとめて貼り付け</button>
+        <button class="btn ghost sm" id="rstbtn" onclick="resetTimes()">時刻をぜんぶ自動に戻す</button>
       </div>
       <div id="sug"></div>
       <div id="bulk"></div>
@@ -1136,6 +1138,11 @@ function render(){
   document.getElementById("cwwalk").value=(C().wwalk!=null?C().wwalk:5);
   document.getElementById("cwaddr").value=C().waddr||"";
   const db=document.getElementById("delbtn");
+  {const rb=document.getElementById("rstbtn");
+   if(rb){const fc=fixedCount(C());
+     rb.textContent=rstArm?"もう一度押すと時刻が消えます":
+       (fc?("時刻をぜんぶ自動に戻す（"+fc+"区間）"):"時刻をぜんぶ自動に戻す");
+     rb.style.color=rstArm?"#C0392B":"";rb.style.borderColor=rstArm?"#C0392B":""}}
   if(db){db.textContent=delArm?"もう一度押すと削除されます":"このコースを削除";
     db.title="間違えて作ったコースを消します。保存先からも消えます。";
     db.style.color=delArm?"#C0392B":"";db.style.borderColor=delArm?"#C0392B":""}
@@ -2978,6 +2985,29 @@ function phBadge(){
     '<span>'+PHPEND.map(x=>esc(x.label)).slice(0,3).join("／")+
     (PHPEND.length>3?" ほか":"")+'</span>'+
     '<button class="btn sm" onclick="phFlush()">いま送る</button>';
+}
+
+/* ===== このコースの固定時刻をまとめて外す =====
+   大きく並べ替えたあと、調べ直す前にいったん白紙に戻すため。
+   乗車位置・路線・番線（区間ごとの情報）は消さない */
+let rstArm=false;
+function fixedCount(c){
+  let n=0;
+  const L=(c.items||[]).concat(c.wleg?[c.wleg]:[]);
+  L.forEach(x=>{if((x.hdep&&x.hdep.some(v=>v))||(x.harr&&x.harr.some(v=>v)))n++});
+  return n;
+}
+function resetTimes(){
+  const c=C(),n=fixedCount(c);
+  if(!n){say("このコースに固定している時刻はありません（いまも所要時間からの計算です）");return}
+  if(!rstArm){rstArm=true;render();
+    say("もう一度押すと、"+n+"区間の時刻を自動に戻します。乗車位置・路線・番線は残ります");
+    setTimeout(()=>{rstArm=false;render()},6000);return}
+  const L=(c.items||[]).concat(c.wleg?[c.wleg]:[]);
+  L.forEach(x=>{if(x.type==="stop"||x===c.wleg){
+    x.hdep=[];x.harr=[];x.htw=[];x.hfor=null;if(x.alt)delete x.alt}});
+  rstArm=false;save();render();
+  say(n+"区間の時刻を自動に戻しました。上の「調べ直したい区間」から入れ直せます");
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
