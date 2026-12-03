@@ -323,6 +323,19 @@ body.site .wrap{display:none}
 .telv{margin-top:5px;font-size:12px;line-height:1.7}
 @media(max-width:720px){#telbox textarea{font-size:16px}.svtel{font-size:17px;padding:8px 13px}}
 
+
+#nrbox{display:none}
+#nrbox.on{display:block;margin:10px 16px 0;border:1px solid #B9C8D8;background:#F7FAFC;
+ border-radius:6px;padding:11px 12px}
+#nrbox>b{font-size:14px;color:var(--band)}
+.nrr{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.nrr label{font-size:13px;color:var(--sub)}
+.nrr input[type=date]{font-family:inherit;font-size:16px;padding:7px 9px;
+ border:1px solid var(--line);border-radius:4px;background:#fff}
+.nrc{display:flex;align-items:center;gap:7px;font-size:13px}
+.nrc input{width:20px;height:20px}
+.hint.ngw{color:#8C3A2C}
+@media(max-width:720px){#nrbox.on{margin:10px 10px 0}}
 #swapbox{display:none}
 #swapbox.on{display:block;margin-top:7px;background:#F7FAFC;border:1px solid #C5D6E6;
  border-radius:5px;padding:9px 10px}
@@ -454,6 +467,7 @@ body.sortp:not(.site) #sortp{display:block}
 <div id="msg"></div>
 <div id="newer"></div>
 <div id="distbox"></div>
+<div id="nrbox"></div>
 <div id="siteview"></div>
 
 <div class="wrap">
@@ -464,7 +478,9 @@ body.sortp:not(.site) #sortp{display:block}
         <div><label>コース名（日程・班）</label><input class="w" id="cname" onchange="setC('name',this.value)"></div>
         <div><label>点検日</label><input id="cdate" type="date" onchange="setC('date',this.value)"></div>
         <div><label>開始時刻</label><input id="cstart" onchange="setC('start',this.value)"></div>
-        <div style="flex-basis:100%"><button class="btn ghost sm" onclick="tgSwap()">↔ ほかのコースと日付・名前を入れ替える</button>
+        <div style="flex-basis:100%">
+          <button class="btn ghost sm" onclick="dupC()">⧉ このコースをコピーする</button>
+          <button class="btn ghost sm" onclick="tgSwap()">↔ ほかのコースと日付・名前を入れ替える</button>
           <div id="swapbox"></div></div>
       </div>
       <div class="pad ctl" style="padding-top:0;border-top:1px dotted #E3E8ED">
@@ -933,7 +949,8 @@ function tabs(){
   if(old.length)s+='<button class="tab past tg" onclick="SHOWOLD=!SHOWOLD;'+
     'lsSet(\'nagi-rb-showold\',SHOWOLD?\'1\':\'\');render()">'+
     (showAll?("終わった分 "+old.length+"件を隠す"):("終わった分 "+old.length+"件を見る"))+'</button>';
-  s+='<button class="tab add" onclick="addC()">＋ コースを追加</button></div></div>';
+  s+='<button class="tab add" onclick="addC()">＋ コースを追加</button>'+
+    '<button class="tab add" onclick="tgNR()">＋ 新しい日程を作る</button></div></div>';
   el.innerHTML=s;
 }
 function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+
@@ -3191,6 +3208,110 @@ function doSwap(j){
   say("「"+a.name+"（"+(a.date||"")+"）」と「"+b.name+"（"+(b.date||"")+"）」を入れ替えました");
   if(gasURL())pubSaveAll();
 }
+
+/* ===== 新しい日程を作る =====
+   いまの回（12月23日〜24日の3コースなど）をまるごとコピーして、別の日に移す。
+   毎月おなじ巡り方をするので、前の回を下敷きにするのがいちばん早い */
+let NRON=false,NRDATE="",NRKEEP=true;
+function tgNR(){NRON=!NRON;
+  if(NRON){
+    const g=myRound();
+    NRDATE=g&&g.days[0]?plusDays(g.days[0],28):"";   /* 4週間後＝同じ曜日 */
+    NRKEEP=true;
+  }
+  render();
+  if(NRON){const e=document.getElementById("nrbox");if(e)e.scrollIntoView({block:"nearest"})}}
+function plusDays(d,n){
+  const t=new Date(String(d)+"T00:00:00");if(isNaN(t.getTime()))return "";
+  t.setDate(t.getDate()+n);return ymd(t);
+}
+function dayDiff(a,b){
+  const x=new Date(String(a)+"T00:00:00").getTime(),y=new Date(String(b)+"T00:00:00").getTime();
+  if(isNaN(x)||isNaN(y))return 0;
+  return Math.round((y-x)/86400000);
+}
+function wd(d){const t=new Date(String(d)+"T00:00:00");
+  return isNaN(t.getTime())?"":"日月火水木金土".charAt(t.getDay());}
+/* いま見ているコースが属する回 */
+function myRound(){
+  const all=courses.map((c,i)=>i);
+  const G=rounds(all);
+  return G.find(g=>g.idx.indexOf(ci)>=0)||G[0]||null;
+}
+/* 名前の（12/23）を新しい日付に書き換える */
+function reDate(nm,d){
+  const p=String(d).split("-");if(p.length<3)return nm;
+  const tag="（"+(+p[1])+"/"+(+p[2])+"）";
+  return /[（(]\d{1,2}\/\d{1,2}[）)]/.test(nm)
+    ? nm.replace(/[（(]\d{1,2}\/\d{1,2}[）)]/,tag) : nm+tag;
+}
+function nrBox(){
+  const el=document.getElementById("nrbox");if(!el)return;
+  if(!NRON||MODE==="site"){el.className="";el.innerHTML="";return}
+  const g=myRound();
+  if(!g){el.className="on";el.innerHTML='<b>コピーできる回がありません。</b>';return}
+  const base=g.days[0]||"";
+  const diff=NRDATE&&base?dayDiff(base,NRDATE):0;
+  const same=base&&NRDATE&&wd(base)===wd(NRDATE);
+  el.className="on";
+  el.innerHTML='<b>新しい日程を作る</b>'+
+    '<p class="hint" style="margin:3px 0 7px">'+esc(roundLabel(g))+'　'+g.idx.length+'コースを'+
+    'まるごとコピーします。店の順番も時刻もそのまま写るので、直したい所だけ直せます。</p>'+
+    '<div class="nrr"><label>1日目の日付</label>'+
+      '<input type="date" id="nrd" value="'+esc(NRDATE)+'" onchange="NRDATE=this.value;nrBox()">'+
+      (NRDATE?'<span class="hint">（'+wd(NRDATE)+'）</span>':'')+'</div>'+
+    (g.days.length>1?'<p class="hint" style="margin:0 0 6px">'+
+      g.days.map((d,k)=>esc((+d.split("-")[1])+"/"+(+d.split("-")[2]))+"（"+wd(d)+"）→ "+
+        (NRDATE?esc(nrNewDate(g,k,diff)):"？")).join("　／　")+'</p>':'')+
+    (base&&NRDATE&&!same?'<p class="hint ngw">曜日が変わります（'+wd(base)+'→'+wd(NRDATE)+
+      '）。電車の時刻は調べ直したほうが安全です。</p>':'')+
+    '<label class="nrc"><input type="checkbox" '+(NRKEEP?"checked":"")+
+      ' onchange="NRKEEP=this.checked;nrBox()"> 時刻もそのままコピーする</label>'+
+    '<div style="margin-top:8px">'+
+      '<button class="btn sm" onclick="makeRound()">この日程を作る</button> '+
+      '<button class="btn ghost sm" onclick="tgNR()">やめる</button></div>';
+}
+function nrNewDate(g,k,diff){
+  const d=g.days[k];const nd=plusDays(d,diff);
+  return nd?((+nd.split("-")[1])+"/"+(+nd.split("-")[2])+"（"+wd(nd)+"）"):"？";
+}
+function makeRound(){
+  const g=myRound();if(!g)return;
+  if(!NRDATE){say("1日目の日付を入れてください");return}
+  const base=g.days[0]||"";
+  if(!base){say("元の回に日付が入っていません");return}
+  const diff=dayDiff(base,NRDATE);
+  if(!diff){say("いまと同じ日付です。別の日を選んでください");return}
+  const made=[];
+  g.idx.forEach(i=>{
+    const src=courses[i];
+    const d=JSON.parse(JSON.stringify(src));
+    delete d.uid;
+    d.date=plusDays(src.date||base,diff);
+    d.name=reDate(src.name||"コース",d.date);
+    if(!NRKEEP){
+      (d.items||[]).forEach(x=>{if(x.type==="stop"){
+        x.hdep=[];x.harr=[];x.htw=[];x.hfor=null;if(x.alt)delete x.alt}});
+      if(d.wleg){d.wleg.hdep=[];d.wleg.harr=[];d.wleg.htw=[];d.wleg.hfor=null}
+    }
+    cuid(d);courses.push(d);made.push(d);
+  });
+  NRON=false;
+  ci=courses.indexOf(made[0]);_svScrolled=false;
+  save();render();
+  say(made.length+"コースをコピーして「"+made[0].date+"〜」の日程を作りました"+
+    (NRKEEP?"":"（時刻は白紙です）"));
+  if(gasURL())pubSaveAll();
+}
+/* 1コースだけ複製したいとき */
+function dupC(){
+  const src=C();
+  const d=JSON.parse(JSON.stringify(src));
+  delete d.uid;d.name=(src.name||"コース")+" のコピー";
+  cuid(d);courses.splice(ci+1,0,d);ci=ci+1;_svScrolled=false;
+  save();render();say("「"+src.name+"」をコピーしました。名前と日付を変えてください");
+  if(gasURL())pubSave();
+}
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
 (function(){
@@ -3202,6 +3323,7 @@ buildPicker();const BOOTP=boot();
     try{telCount()}catch(e){}
     try{distBox()}catch(e){}
     try{swapBox()}catch(e){}
+    try{nrBox()}catch(e){}
     try{drawSortP()}catch(e){}
     try{const e=document.getElementById("bulk");
       if(e){e.className=BULKON?"on":"";e.innerHTML=BULKON?bulkHTML():"";if(BULKON)prevBulk()}}catch(e){}};
