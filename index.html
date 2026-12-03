@@ -395,7 +395,9 @@ body.sortp:not(.site) #sortp{display:block}
 #sortp .si:last-child{border-bottom:0}
 #sortp .si.ev{background:#FFFAEE}
 #sortp .si.hit{background:#E3F1E9}
-#sortp .si .o{flex:0 0 20px;font-size:11px;color:var(--sub);text-align:right}
+#sortp .si .o{flex:0 0 42px;font-size:10px;color:#9AA7B4;text-align:right;line-height:1.25}
+#sortp .si .o b{display:block;font-size:12px;color:var(--band);font-weight:700}
+#sortp .si.ev .o b{color:#8A6212}
 #sortp .si .nm{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.35;text-align:left;
  background:none;border:0;font-family:inherit;color:inherit;padding:2px 0;cursor:pointer;
  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2759,9 +2761,19 @@ function mvP(i,d){
   mvI(i,d);SHIT=j;drawSortP();
   setTimeout(()=>goItem(j),60);
 }
+/* item の番号 → 何時に着くか */
+function sortTimes(c){
+  const M={};
+  try{calc(c).rows.forEach(r=>{
+    if(r.idx==null)return;
+    if(r.k==="stop")M[r.idx]={a:m2t(r.a),b:m2t(r.b)};
+    else if(r.k==="ev"&&M[r.idx]==null)M[r.idx]={a:m2t(r.t),b:r.min?m2t(r.t+r.min):""};
+  })}catch(e){}
+  return M;
+}
 function drawSortP(){
   const el=document.getElementById("sortp");if(!el||!SORTP)return;
-  const L=C().items;
+  const L=C().items,TM=sortTimes(C());
   if(!L.length){el.innerHTML='<div class="sh">順番を変える<button class="x" onclick="tgSortP()">閉じる</button></div>'+
     '<div class="sf">まだ何も入っていません。</div>';return}
   const nev=L.filter(x=>x.type!=="stop").length;
@@ -2774,8 +2786,9 @@ function drawSortP(){
     const ev=(it.type!=="stop");
     if(SEVONLY&&!ev)return;
     shown++;
+    const tm=TM[i];
     s+='<div class="si'+(ev?" ev":"")+(i===SHIT?" hit":"")+'" data-si="'+i+'">'+
-      '<span class="o">'+(i+1)+'</span>'+
+      '<span class="o">'+(tm?'<b>'+esc(tm.a)+'</b>':'')+(i+1)+'</span>'+
       '<button class="nm" onclick="goItem('+i+')" title="運行表のこの場所へ">'+esc(sortName(it))+
         (ev?'<small>'+esc(sortWhere(i))+'</small>':'')+'</button>'+
       '<button class="b" onclick="mvP('+i+',-1)"'+(i===0?" disabled":"")+' title="ひとつ前へ">▲</button>'+
