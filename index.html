@@ -308,6 +308,8 @@ body.site .wrap{display:none}
 .bknx{background:#fff;border:1px solid #B9C8D8;border-radius:5px;padding:8px 10px;
  margin-bottom:7px;font-size:13px;line-height:1.8}
 .alts{color:var(--amber);font-weight:700}
+#undob{margin-left:6px}
+#undob[disabled]{opacity:.35}
 @media(max-width:720px){#bulk textarea{font-size:16px}.bkr{flex-wrap:wrap}}
 
 .svmap{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
@@ -465,6 +467,7 @@ body.sortp:not(.site) #sortp{display:block}
 <div class="modebar">
 <button id="mb_site" onclick="setMode('site',true)">現場モード（見る）</button>
 <button id="mb_edit" onclick="setMode('edit',true)">編集モード（作る）</button>
+<button id="undob" onclick="undoC()">↶ 元に戻す</button>
 <span class="mhint">現場モードはスマホで見る用。編集モードで並べ替え・修正ができます</span>
 </div>
 <div id="msg"></div>
@@ -987,7 +990,7 @@ function delC(){
     say("もう一度押すと「"+C().name+"」を削除します"+(gasURL()?"（全員の保存先からも消えます）":""));
     setTimeout(()=>{delArm=false;render()},5000);return}
   const c=C(),nm=c.name,id=cid(c);
-  courses.splice(ci,1);ci=Math.max(0,ci-1);delArm=false;render();
+  courses.splice(ci,1);ci=Math.max(0,ci-1);delArm=false;save();render();
   if(!gasURL()){say("「"+nm+"」を削除しました");return}
   say("「"+nm+"」を削除しました（保存先からも消しています…）");
   post_({action:"deleteCourse",id:id,by:who()}).then(o=>{
@@ -1197,6 +1200,9 @@ function render(){
        :(r?('共有の保存先：'+esc(hhmm(r.updated))+' '+esc(san(r.by||""))+' が更新'):
            (gasURL()?'共有の保存先にはまだありません':''));
    }catch(e){lg.textContent=""}}}
+  {const ub=document.getElementById("undob");
+   if(ub){ub.textContent=UNDO.length?("↶ 元に戻す（"+UNDO.length+"）"):"↶ 元に戻す";
+     ub.disabled=!UNDO.length}}
   {const ab=document.getElementById("archbtn");
    if(ab)ab.textContent=C().arch?"□ しまってある（戻す）":"□ このコースをしまう";}
   {const rb=document.getElementById("rstbtn");
@@ -1419,7 +1425,7 @@ function render(){
     '</table>'+breakdown(R)+'<p style="margin:10px 0 0"><button class="btn ghost sm" onclick="copyTbl()">この表をコピー</button>'+
     ' <span class="meta">終了予定 '+m2t(R.end)+'</span></p>';
   window._ann=ann;
-  outPanel();themePanel();chkPanel();
+  outPanel();themePanel();chkPanel();save();
   const pv=document.getElementById("prev"),pc=document.getElementById("prevcard");
   if(pv&&pv.checked){pc.style.display="";document.getElementById("rich").innerHTML=richHTML(ci)}
   else{pc.style.display="none";document.getElementById("rich").innerHTML=""}
@@ -1797,6 +1803,7 @@ function stnow(){const d=new Date();
     String(d.getSeconds()).padStart(2,"0")}
 function saveMsg(t){const e=document.getElementById("savest");if(e)e.innerHTML=t}
 async function doSave(){
+  try{pushUndo()}catch(e){}
   const p=payload();
   if(persist==="ws"){try{await window.storage.set(SKEY,p);
     saveMsg("自動保存済み　<span style=\"color:#1F7A5C\">"+stnow()+"</span>");return}catch(e){}}
@@ -2740,6 +2747,7 @@ function planBulk(txt){
   const R=calc(C());
   const legs=R.rows.filter(x=>x.k==="train").map(x=>({idx:x.idx,
     a:nstn(x.sa.s),b:nstn(x.sb.s),hops:x.hops.length,
+    was:(x.hops[0]&&x.hops[0].fd)?m2t(x.hops[0].dep):"",
     label:[x.sa.s].concat(x.via,[x.sb.s]).join("→")}));
   const used={};
   return splitBlocks(txt).map((blk,i)=>{
@@ -2781,7 +2789,9 @@ function prevBulk(){
       ? (x.kind==="alt"
          ? '<b class="alts">代替便</b> '+esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着'
          : esc(x.leg.label)+'　'+esc(x.dep)+'発 → '+esc(x.arr)+'着　'+
-           x.rows.length+'区間'+(x.ok?'':'<b class="ng"> 時刻が欠けています</b>'))
+           x.rows.length+'区間'+(x.ok?'':'<b class="ng"> 時刻が欠けています</b>')+
+           (x.leg.was?'<br><b class="alts">いま '+esc(x.leg.was)+'発が入っています。'+
+             esc(x.dep)+'発に書き換えます</b>':''))
       : '<b class="ng">当てはまる区間がありません</b>　'+esc(x.a||"？")+' → '+esc(x.b||"？")+
         (x.part?'<br><span class="ng">この区間は「'+esc(x.part.label)+
           '」です。途中で切らずに、ぜんぶで検索してください</span>':'');
@@ -3532,6 +3542,34 @@ function pushDirty(){
     }).catch(()=>{pushing=false;dirtySave()});
   };
   step(0);
+}
+
+/* ===== 元に戻す =====
+   思ったのと違うことが起きたとき、ひとつ前の状態に戻せるようにする */
+let UNDO=[],LASTSNAP=null,UNDOING=false;
+function snapC(){try{return JSON.stringify(courses)}catch(e){return null}}
+function pushUndo(){
+  const cur=snapC();
+  if(cur==null)return;
+  if(UNDOING){UNDOING=false;LASTSNAP=cur;return}   /* 戻した直後は積み直さない */
+  if(LASTSNAP!=null&&LASTSNAP!==cur){UNDO.push(LASTSNAP);if(UNDO.length>30)UNDO.shift()}
+  LASTSNAP=cur;
+}
+function undoC(){
+  if(!UNDO.length){say("戻せる変更がありません");return}
+  const prev=UNDO.pop();
+  let L=null;try{L=JSON.parse(prev)}catch(e){}
+  if(!L||!L.length){say("戻せませんでした");return}
+  const keep=C()&&C().uid;
+  courses=L;
+  const k=courses.findIndex(c=>c.uid===keep);
+  ci=(k>=0)?k:Math.min(ci,courses.length-1);
+  LASTSNAP=snapC();UNDOING=true;
+  courses.forEach(c=>{try{markDirty(c)}catch(e){}});
+  clearTimeout(saveT);saveT=setTimeout(doSave,400);
+  render();
+  say("ひとつ前に戻しました"+(UNDO.length?("（あと"+UNDO.length+"回戻せます）"):""));
+  if(gasURL())setTimeout(()=>{try{pubSaveAll()}catch(e){}},300);
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
