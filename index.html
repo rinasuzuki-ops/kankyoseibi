@@ -320,6 +320,7 @@ body.site #bulk.on{display:none}
 #undob[disabled]{opacity:.35}
 @media(max-width:720px){#bulk textarea{font-size:16px}.bkr{flex-wrap:wrap}}
 
+.ypos{color:#8A6212}
 .svmap{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
 .svmap a{display:inline-block;background:#fff;border:1px solid #C3D2E0;color:var(--band);
  border-radius:5px;padding:6px 11px;font-size:13px;text-decoration:none}
@@ -857,7 +858,7 @@ function rawLeg(a,b){
     if(o.line!=null)g.line=o.line;
     if(o.track!=null)g.track=o.track;
     if(o.pos!=null){g.pos=o.pos;g.fixed=true}
-    if(o.by)g.by=o.by; if(o.at)g.at=o.at;}
+    if(o.by)g.by=o.by; if(o.at)g.at=o.at; if(o.ypos)g.ypos=o.ypos;}
   return g;
 }
 /* 出発駅・到着駅の最適な組み合わせを選ぶ */
@@ -1384,7 +1385,8 @@ function render(){
             '分のブレあり（経路や種別が違う可能性）</b></div>':'')+
           '</td></tr>'+
           '<tr><td class="k">乗車位置</td><td>'+posHTML(g)+
-          '　<span class="meta">'+status+'</span>'+
+          ((!posText(g)&&g.ypos)?'　<span class="meta ypos">Yahoo!の目安：'+esc(g.ypos)+'</span>':'')+
+        '　<span class="meta">'+status+'</span>'+
           ((k===0&&(IT(r.idx).alt||[]).length)?
             '<div class="meta" style="margin-top:3px;color:#7A5A00">代替便 '+
             (IT(r.idx).alt||[]).map((a,ai)=>esc(a)+
@@ -2444,7 +2446,8 @@ function routeLines(t){
   return L.slice(a,end+1);
 }
 function parseRoute(txt){
-  const o={times:[],rails:[],tracks:[],stns:[]};
+  const o={times:[],rails:[],tracks:[],stns:[],ypos:[]};
+  const setYpos=(v)=>{const i=Math.max(0,o.rails.length-1);if(v&&!o.ypos[i])o.ypos[i]=v};
   const setTrack=(v)=>{
     const i=Math.max(0,o.rails.length-1);
     const cur=o.tracks[i]||"";
@@ -2454,6 +2457,8 @@ function parseRoute(txt){
   routeLines(txt).forEach(s=>{
     if(YNG.test(s))return;
     if(/^[発着]$/.test(s))return;                              /* 「発」だけの行 */
+    const ym=s.match(/乗車位置\s*[:：]?\s*(.+)$/);
+    if(ym){setYpos(ym[1].replace(/[\[\]（）()]/g," ").replace(/\s+/g," ").trim());return}
     const tk=s.match(/(\d{1,2}):(\d{2})/g)||[];
     const bn=s.match(/([\d]+(?:[・,、\/][\d]+)*)\s*番線/);
     if(bn){
@@ -2514,7 +2519,7 @@ function planPaste(idx,txt){
       from:o.stns[k]||((k===0)?r.sa.s:""),
       to:o.stns[k+1]||((k===n-1)?r.sb.s:""),
       dep:pr[0]||"",arr:pr[1]||"",
-      line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" ")});
+      line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" "),ypos:o.ypos[k]||""});
   }
   const via=rows.slice(0,-1).map(x=>x.to).filter(x=>x);
   return {rows:rows,via:via,nowVia:(r.via||[]).slice(),hops:r.hops.length,
@@ -2562,6 +2567,7 @@ function applyPaste(idx){
     OV.seg[key]=OV.seg[key]||{};
     if(x.line){OV.seg[key].line=x.line;nl++}
     if(x.track)OV.seg[key].track=x.track;
+    if(x.ypos)OV.seg[key].ypos=x.ypos;
   });
   PTXT[idx]="";PASTE.delete(idx);
   save();render();
@@ -2785,7 +2791,7 @@ function planBulk(txt){
       const md=ln.match(/^(.+?)[・\s]+([^\s・]*行(?:き)?)$/);
       if(md){ln=md[1].trim();dest=md[2].trim()}
       rows.push({from:o.stns[k]||"",to:o.stns[k+1]||"",dep:pr[0]||"",arr:pr[1]||"",
-        line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" ")});
+        line:ln,track:[o.tracks[k]||"",dest].filter(Boolean).join(" "),ypos:o.ypos[k]||""});
     }
     const first=rows[0]?rows[0].dep:"";
     let kind="main";
@@ -2842,6 +2848,7 @@ function applyBulk(){
       const key=A+">"+B;OV.seg[key]=OV.seg[key]||{};
       if(r.line)OV.seg[key].line=r.line;
       if(r.track)OV.seg[key].track=r.track;
+      if(r.ypos)OV.seg[key].ypos=r.ypos;
     });
     n++;
   });
