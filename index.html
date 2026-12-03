@@ -406,6 +406,8 @@ body.sortp:not(.site) #sortp{display:block}
  background:#F7FAFC;border-radius:5px;font-size:14px;line-height:1;cursor:pointer;padding:0}
 #sortp .si button.b:active{background:#DCE7F0}
 #sortp .si button.b[disabled]{opacity:.3}
+#sortp .si button.b.x{color:#A2535A;border-color:#E2B4AC}
+#sortp .si button.b.x.arm{background:#C0392B;border-color:#C0392B;color:#fff;width:auto;padding:0 8px;font-size:12px}
 #sortp .sf{padding:6px 9px;font-size:11px;color:var(--sub);background:#F7FAFC;border-top:1px solid #EAEFF4}
 .row.flash{animation:fl 1.4s ease-out}
 @keyframes fl{0%{background:#FFF0C4}60%{background:#FFF8E3}100%{background:transparent}}
@@ -481,7 +483,9 @@ body.sortp:not(.site) #sortp{display:block}
       <div class="pad ctl" style="padding-top:0">
         <div><label>移動(分)（駅を使わない時）</label><input id="cwmv" type="number" onchange="setC('wmv',this.value)"></div>
       </div>
-      <div class="pad" style="padding-top:0"><button class="btn ghost sm" id="delbtn" onclick="delC()">このコースを削除</button></div>
+      <div class="pad" style="padding-top:0">
+        <button class="btn ghost sm" onclick="clearAll()">このコースを空にする</button>
+        <button class="btn ghost sm" id="delbtn" onclick="delC()">このコースを削除</button></div>
     </div>
     <div class="card">
       <h2>2. 共通ルール</h2>
@@ -595,16 +599,11 @@ body.sortp:not(.site) #sortp{display:block}
 
   <div>
     <div class="card">
-      <h2>6. 巡回順（▲▼かドラッグで入れ替え）</h2>
-      <ul class="stops" id="stops"></ul>
-      <div class="pad"><button class="btn ghost sm" onclick="clearAll()">このコースを空にする</button></div>
-    </div>
-    <div class="card">
-      <h2>7. 未確定チェック</h2>
+      <h2>6. 未確定チェック</h2>
       <div class="pad" id="chk"></div>
     </div>
     <div class="card">
-      <h2>8. 出力（1日ずつ出せます）</h2>
+      <h2>7. 出力（1日ずつ出せます）</h2>
       <div class="pad" id="outp"></div>
       <div class="pad" style="border-top:1px solid #EDF0F3">
         <button class="btn ghost sm" onclick="tgTheme()">運行表の色を変える</button>
@@ -1148,7 +1147,8 @@ function render(){
   if(db){db.textContent=delArm?"もう一度押すと削除されます":"このコースを削除";
     db.title="間違えて作ったコースを消します。保存先からも消えます。";
     db.style.color=delArm?"#C0392B":"";db.style.borderColor=delArm?"#C0392B":""}
-  const ul=document.getElementById("stops");ul.innerHTML="";
+  const ul=document.getElementById("stops");
+  if(ul){ul.innerHTML="";
   C().items.forEach((it,i)=>{
     const li=document.createElement("li");
     if(it.type==="stop"){const s=st(it.id);
@@ -1165,7 +1165,7 @@ function render(){
       '<button class="mini" onclick="mvI('+i+',1)" title="下へ">▼</button>'+
       '<button class="mini" onclick="rm('+i+')" title="外す">×</button>';
     dnd(li,i);ul.appendChild(li);
-  });
+  });}
   const nOV=Object.keys(OV.stn).length+Object.keys(OV.seg).length+Object.keys(OV.pair).length;
   document.getElementById("ovcount").textContent=nOV?"現在 "+nOV+" 件の修正を保持しています。":"";
   if(!C().items.length){
@@ -2755,6 +2755,17 @@ function goItem(i){
   e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");
 }
 /* パネルから動かす。動かした先を追いかけて、運行表もそこへスクロールする */
+let RMARM=-1,RMTM=null;
+/* 外す。1回目で「消す」に変わり、2回目で実行（押し間違い防止） */
+function rmP(i){
+  if(RMARM!==i){RMARM=i;drawSortP();
+    clearTimeout(RMTM);RMTM=setTimeout(()=>{RMARM=-1;drawSortP()},4000);
+    say("もう一度押すと「"+sortName(C().items[i])+"」を外します");return}
+  clearTimeout(RMTM);RMARM=-1;
+  const nm=sortName(C().items[i]);
+  rm(i);SHIT=-1;drawSortP();
+  say("「"+nm+"」を外しました");
+}
 function mvP(i,d){
   const L=C().items,j=i+d;
   if(j<0||j>=L.length)return;
@@ -2793,6 +2804,8 @@ function drawSortP(){
         (ev?'<small>'+esc(sortWhere(i))+'</small>':'')+'</button>'+
       '<button class="b" onclick="mvP('+i+',-1)"'+(i===0?" disabled":"")+' title="ひとつ前へ">▲</button>'+
       '<button class="b" onclick="mvP('+i+',1)"'+(i===L.length-1?" disabled":"")+' title="ひとつ後へ">▼</button>'+
+      '<button class="b x'+(RMARM===i?" arm":"")+'" onclick="rmP('+i+')" title="外す">'+
+        (RMARM===i?"消す":"×")+'</button>'+
       '</div>';
   });
   if(!shown)s+='<div class="si"><span class="nm" style="color:var(--sub)">イベントはまだありません。</span></div>';
