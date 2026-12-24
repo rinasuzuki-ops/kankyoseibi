@@ -965,7 +965,7 @@ function roundLabel(g){
   if(g.days.length===1)return a;
   return a+"〜"+((f[1]===l[1])?"":((+l[1])+"月"))+(+l[2])+"日";
 }
-const ROUND0={"2026-12-01":"2026年11月分","2026-12-23":"2026年12月分"};
+const ROUND0={"2026-12-01":"2026年11月分","2026-12-23":"2026年12月分","2027-01-27":"2027年1月分"};
 function roundName(g){const o=(OV.round||{})[g.key];
   return (o!=null&&o!=="")?o:(ROUND0[g.key]||"")}
 function setRound(k,v){OV.round=OV.round||{};
