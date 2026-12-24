@@ -360,6 +360,12 @@ body.site #bulk.on{display:none}
 .hint.ngw{color:#8C3A2C}
 @media(max-width:720px){#nrbox.on{margin:10px 10px 0}}
 
+
+.exr.est{background:#FFFBF0;border-color:#E6D3A3}
+.exe{font-size:11px;color:#8A6D1F;background:#FBEFCF;border:1px solid #E6D3A3;
+ border-radius:9px;padding:1px 8px}
+.exc{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-top:6px}
+.exc input{width:17px;height:17px}
 .exr{border:1px solid var(--line);border-radius:6px;padding:10px 11px;margin-bottom:8px;background:#fff}
 .exr.ok{background:#F4FAF7;border-color:#BFDED0}
 .exh{font-size:13.5px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -3756,8 +3762,23 @@ function setName(id,v){
    駅ごとに持つ。号車は乗り通しても変わらないので、どこから乗ってきても同じ。
    だから一度入れれば、その駅を通るどのルートでも使い回せるし、
    並べ替えても消えない。区間ごとの記録が無いときに、ここから補う。 */
+
+/* 調べて分かっている駅カルテ。手で入れたもの（OV.exit）があればそちらが優先。
+   est:true は「まだ推定」。現場で記録すると確定に変わる */
+const EXIT0={
+ "新宿|出口:東口":{pos:[{cars:"11両編成",car:"3号車",door:"1番ドア"}],
+   note:"わだっつログ：外回り15番線（池袋・上野方面から到着）の東改札へ下りる階段・エスカレーター。内回り14番線なら3号車3番ドア",
+   est:false,src:"web"},
+ "駒込|出口:東口":{pos:[{cars:"11両編成",car:"4号車",door:"3番ドア"}],
+   note:"わだっつログ：内回り2番線・外回り1番線どちらも、東口（地下1階）へ下りる階段がここ",
+   est:false,src:"web"},
+ "田町|出口:東口(芝浦)":{pos:[{cars:"",car:"",door:""}],
+   note:"1番線＝京浜東北北行／2番線＝山手内回り／3番線＝山手外回り／4番線＝京浜東北南行。改札は北・南とも芝浦口。号車はまだ未確認",
+   est:true,src:"web"}
+};
 function exKey(stn,want){return stn+"|"+want}
-function exCard(stn,want){return ((OV.exit||{})[exKey(stn,want)])||null}
+function exCard(stn,want){const k=exKey(stn,want);
+  return ((OV.exit||{})[k])||EXIT0[k]||null}
 function exFilled(c){return !!(c&&c.pos&&c.pos.some(p=>p.cars||p.car||p.door))}
 function exGet(stn,want){const c=exCard(stn,want);return exFilled(c)?c:null}
 function setExit(stn,want,f,v){
@@ -3766,9 +3787,10 @@ function setExit(stn,want,f,v){
   const c=OV.exit[k]||(OV.exit[k]={pos:[{cars:"",car:"",door:""}]});
   if(!c.pos||!c.pos.length)c.pos=[{cars:"",car:"",door:""}];
   if(f==="cars"||f==="car"||f==="door")c.pos[0][f]=String(v||"").trim();
+  else if(f==="est")c.est=!!v;
   else c[f]=String(v||"").trim();
   const p=c.pos[0];
-  if(!p.cars&&!p.car&&!p.door&&!c.note)delete OV.exit[k];
+  if(!p.cars&&!p.car&&!p.door&&!c.note&&!c.est)delete OV.exit[k];
   save();render();
 }
 /* 現場で区間を記録したとき、駅カルテにも同じ内容を入れる */
@@ -3778,7 +3800,7 @@ function exFromField(stn,want,pos,who_,from){
   OV.exit=OV.exit||{};
   const k=exKey(stn,want);
   OV.exit[k]={pos:[{cars:pos.cars||"",car:pos.car||"",door:pos.door||""}],
-    note:(exCard(stn,want)||{}).note||"",by:who_||"",at:today_(),from:from||""};
+    note:(exCard(stn,want)||{}).note||"",by:who_||"",at:today_(),from:from||"",est:false};
 }
 /* いま組んである全コースから、必要な駅カルテの一覧を作る（よく使う順） */
 function exNeeded(){
@@ -3796,7 +3818,7 @@ function exNeeded(){
       });
     });
   });
-  return Object.keys(M).map(k=>({...M[k],key:k,card:OV.exit&&OV.exit[k]}))
+  return Object.keys(M).map(k=>({...M[k],key:k,card:exCard(M[k].stn,M[k].want)}))
     .sort((a,b)=>(b.n-a.n)||(a.stn<b.stn?-1:1));
 }
 let EXALL=false;
@@ -3823,12 +3845,16 @@ function exPanel(){
       : '<b>'+esc(x.stn)+'</b> で乗りかえて <b>'+esc(x.want.slice(1))+'</b> 方面へ';
     const g=(a,f,ph)=>'<input class="ed" value="'+esc(p[f]||"")+'" placeholder="'+ph+
       '" onchange="setExit(\''+esc(x.stn)+'\',\''+esc(x.want)+'\',\''+f+'\',this.value)">';
-    return '<div class="exr'+(exFilled(x.card)?" ok":"")+'">'+
-      '<div class="exh">'+w+'<span class="exn">'+x.n+'回</span></div>'+
+    return '<div class="exr'+(exFilled(x.card)?(c.est?" est":" ok"):"")+'">'+
+      '<div class="exh">'+w+'<span class="exn">'+x.n+'回</span>'+
+      (exFilled(x.card)&&c.est?'<span class="exe">推定</span>':'')+'</div>'+
       '<div class="exs">'+esc(Object.keys(x.from).join("・"))+' から到着</div>'+
       '<div class="exg">'+g(0,"cars","10両編成")+g(0,"car","4号車")+g(0,"door","3番ドア")+'</div>'+
       '<input class="ed wide" value="'+esc(c.note||"")+'" placeholder="メモ（出典や注意点）" '+
       'onchange="setExit(\''+esc(x.stn)+'\',\''+esc(x.want)+'\',\'note\',this.value)">'+
+      '<label class="exc"><input type="checkbox"'+(c.est?" checked":"")+
+      ' onchange="setExit(\''+esc(x.stn)+'\',\''+esc(x.want)+'\',\'est\',this.checked)">'+
+      ' まだ推定（現地で確認したい）</label>'+
       ((c.by||c.at)?'<div class="exs">'+esc(c.at||"")+' '+esc(san(c.by||""))+'が記録</div>':'')+
       '</div>';
   }).join("");
