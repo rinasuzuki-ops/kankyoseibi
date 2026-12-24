@@ -57,7 +57,7 @@ function now_() {
   return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
 }
 function emptyOV_() {
-  return { stn: {}, seg: {}, pair: {}, extra: {}, news: [], hide: {}, ride: {}, spot: {}, tel: {}, round: {}, name: {} };
+  return { stn: {}, seg: {}, pair: {}, extra: {}, news: [], hide: {}, ride: {}, spot: {}, tel: {}, round: {}, name: {}, exit: {} };
 }
 
 function readCourses_() {
@@ -174,7 +174,7 @@ function doPost(e) {
       var cur = readOV_();
       var m = cur.OV, inc = b.OV || {};
       // キー単位で足し込む（他の人が入れた修正を消さない）
-      ['stn', 'seg', 'pair', 'extra', 'hide', 'ride', 'spot', 'tel', 'round', 'name'].forEach(function (k) {
+      ['stn', 'seg', 'pair', 'extra', 'hide', 'ride', 'spot', 'tel', 'round', 'name', 'exit'].forEach(function (k) {
         var src = inc[k] || {};
         Object.keys(src).forEach(function (key) { m[k][key] = src[key]; });
       });

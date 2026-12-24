@@ -359,6 +359,17 @@ body.site #bulk.on{display:none}
 .nrc input{width:20px;height:20px}
 .hint.ngw{color:#8C3A2C}
 @media(max-width:720px){#nrbox.on{margin:10px 10px 0}}
+
+.exr{border:1px solid var(--line);border-radius:6px;padding:10px 11px;margin-bottom:8px;background:#fff}
+.exr.ok{background:#F4FAF7;border-color:#BFDED0}
+.exh{font-size:13.5px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.exh>b{font-weight:700}
+.exn{font-size:11.5px;color:#fff;background:var(--band);border-radius:9px;padding:1px 8px}
+.exs{font-size:11.5px;color:var(--sub);margin-top:2px}
+.exg{display:flex;gap:6px;margin:7px 0 5px;flex-wrap:wrap}
+.exg .ed{flex:1 1 90px;min-width:0}
+.fdc{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;margin:7px 0;line-height:1.4}
+.fdc input{width:19px;height:19px;flex:none;margin-top:1px}
 #swapbox{display:none}
 #swapbox.on{display:block;margin-top:7px;background:#F7FAFC;border:1px solid #C5D6E6;
  border-radius:5px;padding:9px 10px}
@@ -675,7 +686,11 @@ body.sortp:not(.site) #sortp{display:block}
       <div class="pad" id="chk"></div>
     </div>
     <div class="card">
-      <h2>7. 出力（1日ずつ出せます）</h2>
+      <h2>7. 駅カルテ（何号車に乗ればいいか）</h2>
+      <div class="pad" id="exp"></div>
+    </section>
+    <section class="card">
+      <h2>8. 出力（1日ずつ出せます）</h2>
       <div class="pad" id="outp"></div>
       <div class="pad" style="border-top:1px solid #EDF0F3">
         <button class="btn ghost sm" onclick="tgTheme()">運行表の色を変える</button>
@@ -710,7 +725,7 @@ let courses = [{"name":"１日目A①","date":"2026-12-01","start":"08:20","item
 let ci = 0;
 /* このページに入っている「配布データ」。端末の保存を読み込む前に控えておく */
 const DEFC = JSON.parse(JSON.stringify(courses));
-let OV = {stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{}};
+let OV = {stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{},exit:{}};
 function ST(){return S.concat(OV.news||[])}
 const C = ()=>courses[ci];
 
@@ -1179,6 +1194,19 @@ function calc(c){
             wait:dep2-t,fd:(fd2!=null),fa:(fa2!=null),tw:wb});
           t=arr2;
         }
+        /* 各区間の「降りる駅でやること」＝出口へ出るか、次の方面へ乗りかえるか。
+           それが決まれば、駅カルテから乗る号車を引ける */
+        for(let k=0;k<segs.length;k++){
+          const x=segs[k];
+          x.wantStn=hops[k+1];
+          x.want=(k===segs.length-1)?("出口:"+(P.b.ex||"")):("→"+hops[k+2]);
+          const own=OV.seg[x.g.key];
+          if(own&&own.pos)continue;                 /* 現場で記録した区間が最優先 */
+          const have=posOf(x.g).some(p=>p.cars||p.car||p.door);
+          if(have&&!x.g.rev&&!x.g.none)continue;    /* もともと実績がある */
+          const card=exGet(x.wantStn,x.want);
+          if(card)x.g={...x.g,pos:card.pos,cardpos:true};
+        }
         out.push({k:"train",a:prev,b:s,ai:prevIdx,bi:idx,idx:idx,sa:P.a,sb:P.b,
           hops:segs,atStn:atStn,arr:t,mode:it.mode,via:via,alt:(it.alt||[]),stale:stale});
         cur=t+P.b.w;
@@ -1455,7 +1483,7 @@ function render(){
     '</table>'+breakdown(R)+'<p style="margin:10px 0 0"><button class="btn ghost sm" onclick="copyTbl()">この表をコピー</button>'+
     ' <span class="meta">終了予定 '+m2t(R.end)+'</span></p>';
   window._ann=ann;
-  outPanel();themePanel();chkPanel();save();
+  outPanel();themePanel();chkPanel();try{exPanel()}catch(e){}save();
   const pv=document.getElementById("prev"),pc=document.getElementById("prevcard");
   if(pv&&pv.checked){pc.style.display="";document.getElementById("rich").innerHTML=richHTML(ci)}
   else{pc.style.display="none";document.getElementById("rich").innerHTML=""}
@@ -1600,7 +1628,7 @@ function audit(ci2){
         if(!g.line)add("err",t,"路線が未入力");
         if(!g.track)add("warn",t,"番線・行先が未入力");
         if(!x.fd)add("warn",t,"発車時刻が未確定（推定）");
-        if(g.rev)add("err",t,"逆方向の実績を流用（号車は別物の可能性）");
+        if(g.rev&&!g.cardpos)add("err",t,"逆方向の実績を流用（号車は別物の可能性）");
         if(g.spread>=5&&g.src!=="ops")add("warn",t,"過去に"+g.spread+"分のブレ");
         if(x.wait<0)add("err",t,"この電車に間に合いません");
       });
@@ -1773,6 +1801,7 @@ function compactRows(i){
           x.from+" → "+x.to,[g.line,g.track].filter(v=>v).join(" "),ps||"要確認",io.join("\n")],
           !ps,(k===0?(r.alt||[]):[]),"",
           {seg:g.key,track:g.track||"",pos:posOf(g)[0]||{},
+           want:x.want||"",wstn:x.wantStn||"",wfrom:x.from||"",
            by:g.by||"",at:g.at||"",stat:statusOf(g)});
       });
     }
@@ -1890,7 +1919,7 @@ async function doSave(){
 function save(){clearTimeout(saveT);saveT=setTimeout(doSave,400);try{autoPush()}catch(e){}}
 function applyState(o){
   if(o.courses&&o.courses.length){courses=o.courses;ci=Math.min(o.ci||0,o.courses.length-1)}
-  if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{},round:o.OV.round||{},name:o.OV.name||{}};
+  if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{},round:o.OV.round||{},name:o.OV.name||{},exit:o.OV.exit||{}};
   try{applyNames()}catch(e){}
   if(o.rules)Object.keys(o.rules).forEach(k=>{const e=document.getElementById(k);if(e)e.value=o.rules[k]});
   if(o.theme){THEME={...THEME0,...o.theme};applyTheme()}
@@ -1908,7 +1937,7 @@ async function boot(){
 }
 function resetAll(){
   courses=[{name:"1日目 A班",date:"2026-08-26",start:"09:00",items:[]}];ci=0;
-  OV={stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{},spot:{},tel:{},round:{},name:{}};THEME={...THEME0};applyTheme();
+  OV={stn:{},seg:{},pair:{},extra:{},news:[],hide:{},ride:{},spot:{},tel:{},round:{},name:{},exit:{}};THEME={...THEME0};applyTheme();
   buildPicker();render();say("最初の状態に戻しました。")}
 function toggleNew(){
   const f=document.getElementById("newform");
@@ -2157,7 +2186,7 @@ function expAll(){const b=new Blob([JSON.stringify({courses:courses,OV:OV},null,
 function impAll(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const o=JSON.parse(r.result);
     if(o.courses&&o.courses.length){courses=o.courses;ci=0}
-    if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{},round:o.OV.round||{},name:o.OV.name||{}};
+    if(o.OV)OV={stn:o.OV.stn||{},seg:o.OV.seg||{},pair:o.OV.pair||{},extra:o.OV.extra||{},news:o.OV.news||[],hide:o.OV.hide||{},ride:o.OV.ride||{},spot:o.OV.spot||{},tel:o.OV.tel||{},round:o.OV.round||{},name:o.OV.name||{},exit:o.OV.exit||{}};
     buildPicker();render();say("読み込みました。")}catch(err){say("ファイルを読めませんでした。")}};
   r.readAsText(f)}
 
@@ -2283,7 +2312,7 @@ function mergeRemote(R,quiet){
   try{applyNames()}catch(e){}
   try{pickToday()}catch(e){}
   if(R.OV){const o=R.OV;
-    ["stn","seg","pair","extra","hide","ride","spot","tel","round","name"].forEach(k=>{OV[k]={...(o[k]||{}),...(OV[k]||{})}});}
+    ["stn","seg","pair","extra","hide","ride","spot","tel","round","name","exit"].forEach(k=>{OV[k]={...(o[k]||{}),...(OV[k]||{})}});}
   lsSet(APKEY,R.updated||"");
   _svScrolled=false;buildPicker();render();
   const n=document.getElementById("newer");if(n)n.className="";
@@ -3181,8 +3210,13 @@ function fieldForm(k,r){
       '<div class="fdr"><label>号車</label><input id="f_car" value="'+esc(p.car||"")+'" placeholder="6号車"></div>'+
       '<div class="fdr"><label>ドア</label><input id="f_door" value="'+esc(p.door||"")+'" placeholder="1番ドア"></div>'+
       '<div class="fdr"><label>番線・行先</label><input id="f_track" value="'+esc(r.track||"")+'" placeholder="3番線　高尾行"></div>'+
+      (r.wstn&&r.want?'<label class="fdc"><input type="checkbox" id="f_card" checked> '+
+        esc(r.wstn)+'駅の'+(r.want.indexOf("出口:")===0?('「'+esc(r.want.slice(3)||"出口")+'」へ出るとき'):
+        ('「'+esc(r.want.slice(1))+'」方面へ乗りかえるとき'))+
+        'の号車として、駅カルテにも入れる</label>':"")+
       who_+ph_+
-      '<div class="fdb2"><button class="btn sm" onclick="saveFieldSeg(\''+k.slice(4).replace(/'/g,"\\'")+'\')">この内容で記録する</button>'+
+      '<div class="fdb2"><button class="btn sm" onclick="saveFieldSeg(\''+k.slice(4).replace(/'/g,"\\'")+'\',\''+
+        esc(r.wstn||"")+'\',\''+esc(r.want||"")+'\',\''+esc(r.wfrom||"")+'\')">この内容で記録する</button>'+
       '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div>'+
       '<p class="fdn">いまは「'+esc(r.stat||"")+'」です。記録すると「現地で確定」になり、全員に届きます。</p></div>';
   }
@@ -3195,7 +3229,7 @@ function fieldForm(k,r){
     '<div class="fdb2"><button class="btn sm" onclick="saveFieldStn(\''+pp[0]+'\',\''+esc(pp[1])+'\')">この内容で記録する</button>'+
     '<button class="btn ghost sm" onclick="tgField(\'\')">やめる</button></div></div>';
 }
-function saveFieldSeg(key){
+function saveFieldSeg(key,wstn,want,wfrom){
   const nm=fdv("f_who");if(nm)setWho(nm);
   const cars=fdv("f_cars"),car=fdv("f_car"),door=fdv("f_door"),track=fdv("f_track");
   if(!cars&&!car&&!door&&!track&&!PHNEW){say("何も入っていません");return}
@@ -3206,6 +3240,9 @@ function saveFieldSeg(key){
   }
   const o=OV.seg[key]=OV.seg[key]||{};
   if(cars||car||door)o.pos=[{cars:cars,car:car,door:door}];
+  const cb=document.getElementById("f_card");
+  if((cars||car||door)&&wstn&&want&&(!cb||cb.checked))
+    try{exFromField(wstn,want,{cars:cars,car:car,door:door},nm,wfrom)}catch(e){}
   if(track)o.track=track;
   o.by=nm||o.by||"";o.at=today_();
   FOPEN="";save();render();
@@ -3712,6 +3749,128 @@ function setName(id,v){
   if(t&&t!==(s._n0||s.name))OV.name[id]=t; else delete OV.name[id];
   applyNames();save();buildPicker();render();
   say("店名を「"+(st(id)?st(id).name:t)+"」にしました");
+}
+
+/* ===== 駅カルテ（号車と階段） =====
+   「この駅の、この出口（または次に乗る方向）にいちばん近いのは何号車か」を
+   駅ごとに持つ。号車は乗り通しても変わらないので、どこから乗ってきても同じ。
+   だから一度入れれば、その駅を通るどのルートでも使い回せるし、
+   並べ替えても消えない。区間ごとの記録が無いときに、ここから補う。 */
+function exKey(stn,want){return stn+"|"+want}
+function exCard(stn,want){return ((OV.exit||{})[exKey(stn,want)])||null}
+function exFilled(c){return !!(c&&c.pos&&c.pos.some(p=>p.cars||p.car||p.door))}
+function exGet(stn,want){const c=exCard(stn,want);return exFilled(c)?c:null}
+function setExit(stn,want,f,v){
+  OV.exit=OV.exit||{};
+  const k=exKey(stn,want);
+  const c=OV.exit[k]||(OV.exit[k]={pos:[{cars:"",car:"",door:""}]});
+  if(!c.pos||!c.pos.length)c.pos=[{cars:"",car:"",door:""}];
+  if(f==="cars"||f==="car"||f==="door")c.pos[0][f]=String(v||"").trim();
+  else c[f]=String(v||"").trim();
+  const p=c.pos[0];
+  if(!p.cars&&!p.car&&!p.door&&!c.note)delete OV.exit[k];
+  save();render();
+}
+/* 現場で区間を記録したとき、駅カルテにも同じ内容を入れる */
+function exFromField(stn,want,pos,who_,from){
+  if(!stn||!want)return;
+  if(!pos||!(pos.cars||pos.car||pos.door))return;
+  OV.exit=OV.exit||{};
+  const k=exKey(stn,want);
+  OV.exit[k]={pos:[{cars:pos.cars||"",car:pos.car||"",door:pos.door||""}],
+    note:(exCard(stn,want)||{}).note||"",by:who_||"",at:today_(),from:from||""};
+}
+/* いま組んである全コースから、必要な駅カルテの一覧を作る（よく使う順） */
+function exNeeded(){
+  const M={};
+  courses.forEach((c,i)=>{
+    if(c.arch)return;
+    let R=null;try{R=calc(c)}catch(e){return}
+    R.rows.forEach(r=>{
+      if(r.k!=="train")return;
+      (r.hops||[]).forEach(x=>{
+        if(!x.wantStn||!x.want)return;
+        const k=exKey(x.wantStn,x.want);
+        const m=M[k]||(M[k]={stn:x.wantStn,want:x.want,n:0,from:{},courses:{}});
+        m.n++; m.from[x.from]=1; m.courses[c.name]=1;
+      });
+    });
+  });
+  return Object.keys(M).map(k=>({...M[k],key:k,card:OV.exit&&OV.exit[k]}))
+    .sort((a,b)=>(b.n-a.n)||(a.stn<b.stn?-1:1));
+}
+let EXALL=false;
+function tgExAll(){EXALL=!EXALL;render()}
+function exPanel(){
+  const el=document.getElementById("exp");if(!el)return;
+  let L=[];try{L=exNeeded()}catch(e){L=[]}
+  if(!L.length){el.innerHTML='<p class="hint">ルートを組むと、必要な駅がここに並びます。</p>';return}
+  const done=L.filter(x=>exFilled(x.card)).length;
+  let seed=[];try{seed=exSeedList()}catch(e){seed=[]}
+  const show=EXALL?L:L.filter(x=>!exFilled(x.card));
+  let s='<div class="orow"><span class="badge '+(done===L.length?"good":"warn")+'">'+
+    done+' / '+L.length+' 駅ぶん入っています</span><span class="sp"></span>'+
+    '<button class="btn ghost sm" onclick="tgExAll()">'+(EXALL?"まだの分だけ":"入れた分も見る")+'</button></div>'+
+    (seed.length?'<div class="orow"><button class="btn sm" onclick="exSeed()">'+
+      'これまでの実績から '+seed.length+'駅ぶん作る</button>'+
+      '<span class="hint">区間ごとに入っている号車を、駅カルテに移します</span></div>':"")+
+    '<p class="hint">使う回数が多い順です。上から埋めると効きます。'+
+    '一度入れれば、その駅を通るどのコースでも使われます。</p>';
+  s+=show.map(x=>{
+    const c=x.card||{},p=(c.pos&&c.pos[0])||{};
+    const w=x.want.indexOf("出口:")===0
+      ? '<b>'+esc(x.stn)+'</b> で降りて <b>'+esc(x.want.slice(3)||"出口")+'</b> へ'
+      : '<b>'+esc(x.stn)+'</b> で乗りかえて <b>'+esc(x.want.slice(1))+'</b> 方面へ';
+    const g=(a,f,ph)=>'<input class="ed" value="'+esc(p[f]||"")+'" placeholder="'+ph+
+      '" onchange="setExit(\''+esc(x.stn)+'\',\''+esc(x.want)+'\',\''+f+'\',this.value)">';
+    return '<div class="exr'+(exFilled(x.card)?" ok":"")+'">'+
+      '<div class="exh">'+w+'<span class="exn">'+x.n+'回</span></div>'+
+      '<div class="exs">'+esc(Object.keys(x.from).join("・"))+' から到着</div>'+
+      '<div class="exg">'+g(0,"cars","10両編成")+g(0,"car","4号車")+g(0,"door","3番ドア")+'</div>'+
+      '<input class="ed wide" value="'+esc(c.note||"")+'" placeholder="メモ（出典や注意点）" '+
+      'onchange="setExit(\''+esc(x.stn)+'\',\''+esc(x.want)+'\',\'note\',this.value)">'+
+      ((c.by||c.at)?'<div class="exs">'+esc(c.at||"")+' '+esc(san(c.by||""))+'が記録</div>':'')+
+      '</div>';
+  }).join("");
+  el.innerHTML=s;
+}
+
+/* これまでの区間の実績から、駅カルテをまとめて作る。
+   区間に入っている号車は「その駅のその出口に近い号車」なので、
+   駅カルテに移しておけば、別のルートでも使えるようになる */
+function exSeedList(){
+  const out={};
+  courses.forEach(c=>{
+    if(c.arch)return;
+    let R=null;try{R=calc(c)}catch(e){return}
+    R.rows.forEach(r=>{
+      if(r.k!=="train")return;
+      (r.hops||[]).forEach(x=>{
+        const g=x.g;
+        if(!x.wantStn||!x.want)return;
+        if(g.cardpos||g.rev||g.none)return;
+        const pos=posOf(g).filter(p=>p.cars||p.car||p.door);
+        if(!pos.length)return;
+        const k=exKey(x.wantStn,x.want);
+        if(exFilled(exCard(x.wantStn,x.want)))return;
+        if(!out[k])out[k]={stn:x.wantStn,want:x.want,pos:pos,from:x.from,
+          by:g.by||"",at:g.at||"",src:g.src||""};
+      });
+    });
+  });
+  return Object.keys(out).map(k=>({...out[k],key:k}));
+}
+function exSeed(){
+  const L=exSeedList();
+  if(!L.length){say("移せる実績がありません");return}
+  OV.exit=OV.exit||{};
+  L.forEach(x=>{
+    OV.exit[x.key]={pos:x.pos.map(p=>({cars:p.cars||"",car:p.car||"",door:p.door||""})),
+      note:"これまでの区間の実績から（"+x.from+"→"+x.stn+"）",
+      by:x.by||"",at:x.at||"",from:x.from};
+  });
+  save();render();
+  say(L.length+"駅ぶんの駅カルテを、これまでの実績から作りました");
 }
 ["insp","buf","same","close","meet"].forEach(id=>document.getElementById(id).addEventListener("change",render));
 buildPicker();const BOOTP=boot();
